@@ -10,17 +10,23 @@ import com.packages.mqchat.PeerStore.*;
 public final class PeerSession implements AutoCloseable {
     public interface Listener {void changed();}
     public final PeerStore store;
+    public final PlanetSocial planets;
     private Identity self;private PeerMqtt client;private final Listener listener;
     private final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"mqchat-peer-heartbeat");t.setDaemon(true);return t;});
     private final Map<String,Presence> presence=new HashMap<>();private final Map<String,Lookup> lookups=new HashMap<>();private final Set<String> sending=new HashSet<>();
     private String session,outboxCursor="";private boolean closed;private volatile String status="离线 · 连接后接收好友申请";
     private static final class Presence {String session;long timestamp;boolean online;Presence(String session,long timestamp,boolean online){this.session=session;this.timestamp=timestamp;this.online=online;}}
     private static final class Lookup {String uuid;long expires;Lookup(String uuid){this.uuid=uuid;expires=System.currentTimeMillis()+10000;}}
-    public PeerSession(Path database,Listener listener)throws Exception{store=new PeerStore(database);self=store.identity();this.listener=listener;timer.scheduleAtFixedRate(this::tick,2,10,TimeUnit.SECONDS);}
+    public PeerSession(Path database,Listener listener)throws Exception{store=new PeerStore(database);self=store.identity();this.listener=listener;PlanetSocial bridge=null;try{bridge=new PlanetSocial(this,database.toAbsolutePath().getParent());}catch(java.io.IOException e){status="星球互访不可用："+e.getMessage();}planets=bridge;timer.scheduleAtFixedRate(this::tick,2,10,TimeUnit.SECONDS);}
     public synchronized Identity identity(){return self;}
     public String status(){return status;}
     public synchronized boolean connected(){return client!=null&&client.ready();}
     public synchronized boolean online(String uuid){Presence value=presence.get(uuid);return connected()&&value!=null&&value.online&&System.currentTimeMillis()-value.timestamp<45000;}
+    void planetChanged(){changed();}
+    synchronized void sendPlanet(String uuid,String text)throws Exception{
+        Contact c=store.contact(uuid);if(!connected()||c==null||!c.state.equals("accepted"))throw new IllegalStateException("好友连接不可用");
+        String id=UUID.randomUUID().toString();if(!client.publish(id,PeerProtocol.room(self.uuid,uuid),packet("PLANET",id,uuid,"",PeerProtocol.encrypt(c.profile,text)),false))throw new IllegalStateException("网络繁忙，请稍后重试");
+    }
     private void changed(){listener.changed();}
     private void error(Exception e){status="操作失败："+(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());changed();}
     public synchronized void connect(){if(client!=null||closed)return;try{
@@ -33,12 +39,12 @@ public final class PeerSession implements AutoCloseable {
         });reference[0]=transport;client=transport;
         transport.subscribe(PeerProtocol.inbox(self.uuid));for(Contact contact:store.contacts())subscribe(contact);transport.start();status="正在连接 EMQX…";changed();
     }catch(Exception e){if(client!=null)client.close();client=null;error(e);}}
-    public synchronized void disconnect(){PeerMqtt old=client;client=null;if(old!=null)old.close();sending.clear();presence.clear();lookups.clear();status="已离线";changed();}
+    public synchronized void disconnect(){PeerMqtt old=client;client=null;if(old!=null)old.close();sending.clear();presence.clear();lookups.clear();if(planets!=null)planets.offline();status="已离线";changed();}
     private void subscribe(Contact contact){if(client==null||contact.state.equals("declined"))return;client.subscribe(PeerProtocol.status(contact.profile.uuid));if(contact.state.equals("accepted"))client.subscribe(PeerProtocol.room(self.uuid,contact.profile.uuid));}
     private byte[] packet(String type,String id,String to,String ref,String body)throws Exception{return PeerProtocol.encode(self,type,id,to,ref,body);}
     private void announce()throws Exception{if(!connected())return;client.publish("directory",PeerProtocol.directory(self.code()),packet("PROFILE",UUID.randomUUID().toString(),"","",""),true);client.publish("presence",PeerProtocol.status(self.uuid),packet("PRESENCE",UUID.randomUUID().toString(),"",session,"online"),true);}
     private synchronized void tick(){if(closed)return;try{for(Iterator<Map.Entry<String,Lookup>> it=lookups.entrySet().iterator();it.hasNext();){Map.Entry<String,Lookup> entry=it.next();if(System.currentTimeMillis()>entry.getValue().expires){if(client!=null)client.unsubscribe(PeerProtocol.directory(entry.getKey()));it.remove();status="未找到该用户，请确认展示码并让对方至少连接一次";}}
-        if(connected()){announce();sending.clear();flush();}changed();}catch(Exception e){error(e);}}
+        if(connected()){announce();if(planets!=null)planets.announce();sending.clear();flush();}changed();}catch(Exception e){error(e);}}
     public synchronized void updateProfile(String name,byte[] avatar){try{Identity updated=new Identity(self.uuid,name,avatar,self.key,self.secret);store.saveIdentity(updated);self=updated;announce();status="个人资料已保存";changed();}catch(Exception e){error(e);}}
     public synchronized void addFriend(String input){try{
         if(!connected())throw new IllegalStateException("请先连接网络");String value=input.trim().toUpperCase(Locale.ROOT).replace(" ","").replace("-","");String uuid="",code;
@@ -79,6 +85,7 @@ public final class PeerSession implements AutoCloseable {
             }return;
         }
         if(contact==null||!contact.state.equals("accepted")||!topic.equals(PeerProtocol.room(self.uuid,sender.uuid))||retained)return;
+        if(envelope.type.equals("PLANET")){if(planets!=null)planets.receive(sender.uuid,PeerProtocol.decrypt(self,envelope.body),envelope.time);return;}
         if(envelope.type.equals("CHAT")){
             String text=PeerProtocol.decrypt(self,envelope.body);String ack=UUID.randomUUID().toString();byte[] receipt=packet("DELIVERED",ack,sender.uuid,envelope.id,"");
             store.transaction(()->{store.addMessage(envelope.id,sender.uuid,text,false,envelope.time,"已收到");store.enqueue(ack,topic,receipt,false);});status=sender.name+" 发来消息";flush();changed();
@@ -86,5 +93,5 @@ public final class PeerSession implements AutoCloseable {
     }
     public synchronized void exportBackup(Path path){try{store.exportBackup(path);status="备份已导出："+path;changed();}catch(Exception e){error(e);}}
     public synchronized void importBackup(Path path){disconnect();try{store.importBackup(path);self=store.identity();status="身份和好友已恢复，请连接网络";changed();}catch(Exception e){error(e);}}
-    @Override public synchronized void close(){if(closed)return;disconnect();closed=true;timer.shutdownNow();try{store.close();}catch(Exception ignored){}}
+    @Override public synchronized void close(){if(closed)return;disconnect();closed=true;timer.shutdownNow();if(planets!=null)planets.close();try{store.close();}catch(Exception ignored){}}
 }

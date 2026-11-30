@@ -86,7 +86,12 @@ final class MountainRenderer implements AutoCloseable {
         art=new MountainArt();art.open();
         landscape(world);
     }
-    BufferedImage render(MountainWorld w,MountainCamera camera){
+    void reload(MountainWorld world){
+        for(StaticDraw draw:terrain.values())glDeleteLists(draw.id,1);terrain.clear();terrainAnchor=null;
+        for(StaticDraw draw:scene)glDeleteLists(draw.id,1);scene.clear();landscape(world);
+    }
+    BufferedImage render(MountainWorld w,MountainCamera camera){return render(w,camera,java.util.Collections.emptyList());}
+    BufferedImage render(MountainWorld w,MountainCamera camera,java.util.List<MountainWorld> companions){
         camera.update(w);
         glBindFramebuffer(GL_FRAMEBUFFER,fbo);glViewport(0,0,WIDTH,HEIGHT);
         glClearColor(.65f,.83f,.92f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
@@ -120,6 +125,11 @@ final class MountainRenderer implements AutoCloseable {
         campFlames(w);
         waterRipples(w);
         if(profile){glFinish();propsMs=elapsed(begin);begin=stage();}
+        double handX=art.handX,handY=art.handY,handZ=art.handZ;
+        for(MountainWorld other:companions)if(MountainPlanet.distance(w.x,w.z,other.x,other.z)<140){
+            glPushMatrix();surface(other.x,other.z);contactShadow(other);art.character(other);glPopMatrix();
+        }
+        art.handX=handX;art.handY=handY;art.handZ=handZ;
         glReadPixels(0,0,WIDTH,HEIGHT,GL_BGRA,GL_UNSIGNED_INT_8_8_8_8_REV,pixels);
         if(profile){readMs=elapsed(begin);begin=System.nanoTime();}
         BufferedImage image=new BufferedImage(WIDTH,HEIGHT,BufferedImage.TYPE_INT_RGB);

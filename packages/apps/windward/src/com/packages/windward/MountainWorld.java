@@ -7,6 +7,7 @@ final class MountainWorld {
     static final double RADIUS=.36, STEP=1.0/120;
     final PlanetTerrain terrain=new PlanetTerrain();
     double headingTurn;
+    boolean visitor;
     static final class Obstacle {
         final double x,z,r,height;
         Obstacle(double x,double z,double r,double height){this.x=x;this.z=z;this.r=r;this.height=height;}
@@ -58,6 +59,11 @@ final class MountainWorld {
     void interact(){
         if(paused||journey.summaryOpen||combat.health<=0)return;
         if(combat.busy())return;
+        if(visitor){
+            if(climbing){climbing=false;vy=0;return;}
+            if(MountainTraversal.nearFace(this)&&stamina>5){climbing=true;gliding=false;grounded=false;vy=0;z=MountainTraversal.FRONT+RADIUS+.04;return;}
+            journey.tell(this,"访客模式：可以探索，暂不能修改好友的星球。",4);return;
+        }
         if(puzzle.interact(this))return;
         if(climbing){climbing=false;vy=0;return;}
         if(MountainTraversal.nearFace(this)&&stamina>5){climbing=true;gliding=false;grounded=false;vy=0;z=MountainTraversal.FRONT+RADIUS+.04;y=Math.max(y,ground(x,z)+.05);facing=Math.PI;return;}
@@ -103,9 +109,9 @@ final class MountainWorld {
             else{vy=gliding?Math.max(-2.5,vy-8*STEP):vy-20*STEP;y+=vy*STEP;if(y<=floor){y=floor;vy=0;grounded=true;gliding=false;}}
         }
         if(swimming()){combat.attackTime=-1;combat.dodgeTime=-1;}
-        combat.tick(this);
+        if(!visitor)combat.tick(this);
         if(combat.health<=0)puzzle.pushing=false;
-        puzzle.update(this);
+        if(!visitor)puzzle.update(this);
         if(grounded&&combat.dodgeTime<0)stamina=Math.min(100,stamina+25*STEP);
         // Animation is driven by simulation time, never by render-frame frequency.
         double travel=distance-oldDistance;

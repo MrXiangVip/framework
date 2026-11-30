@@ -45,6 +45,7 @@ public final class PeerView extends ViewGroup implements AutoCloseable {
         button("friends","通讯录",()->show("friends"));button("profile","我",()->show("profile"));button("backup","备份迁移",()->show("backup"));
         button("addFriend","添加好友",()->show("addFriend"));button("editProfile","编辑资料",()->{syncIdentity();show("editProfile");});
         button("add","发送好友申请",()->session.addFriend(friendCode.getText()));button("back","‹",()->show(page.equals("backup")||page.equals("editProfile")||page.equals("settings")?"profile":page.equals("chat")?chatOrigin:"friends"));
+        button("visitPlanet","访问星球",()->{if(session.planets==null)throw new IllegalStateException("星球互访未启动");try{session.planets.request(selected);}catch(Exception e){throw new IllegalStateException(e.getMessage(),e);}});
         button("send","发送",()->send());button("accept","同意申请",()->{session.accept(selected);if(isFriend(selected))show("chat");});
         button("decline","拒绝",()->{session.decline(selected);show("friends");});
         button("saveProfile","保存资料",this::saveProfile);button("clearAvatar","清除头像",()->{session.updateProfile(nickname.getText(),new byte[0]);notice="头像已清除";});
@@ -115,6 +116,7 @@ public final class PeerView extends ViewGroup implements AutoCloseable {
         }else{
             place("back",8,10,44,40);
             if(page.equals("chat")){
+                place("visitPlanet",width-120,12,108,36);
                 int dock=emojiPicker.isOpen()?Math.min(320,Math.max(180,height/3)):0;
                 int bar=height-dock-70;
                 place(panel,0,96,width,Math.max(0,bar-96));
@@ -161,6 +163,8 @@ public final class PeerView extends ViewGroup implements AutoCloseable {
         label(canvas,fit(heading,Math.max(20,width-150),20),homePage()?20:62,39,20,0xff191919);
         if(page.equals("chats")||page.equals("friends")){
             label(canvas,page.equals("chats")?"MQChat":"朋友与新的申请",20,92,15,0xff999999);
+        }else if(page.equals("chat")){
+            label(canvas,fit(session.planets==null?"星球互访不可用":session.planets.notice(),w,12),20,81,12,0xff576b95);
         }else if(page.equals("profile")){
             canvas.fillRect(0,78,width,178,0xffffffff);avatar(canvas,self,24,110,66);
             label(canvas,fit(self.name,width-144,24),110,138,24,0xff191919);

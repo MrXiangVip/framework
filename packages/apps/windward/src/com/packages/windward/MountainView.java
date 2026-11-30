@@ -20,6 +20,7 @@ public final class MountainView extends View implements AutoCloseable {
     private volatile Frame frame;
     private volatile String error="";
     private Thread worker;
+    private PlanetPlay planets;
     private int state,lastX,lastY;
     private boolean dragging;
     private int dragButton;
@@ -34,7 +35,9 @@ public final class MountainView extends View implements AutoCloseable {
         final int health,enemyHealth;
         final boolean enemyNearby,attacking,dodging,complete,summaryOpen,pushing,powered,treasure;
         final double completedAt,stoneZ;
-        Frame(BufferedImage i,MountainWorld w,double ms,String d,int patches,MountainCamera camera){
+        final String planetHeading,planetControls,planetStatus;
+        Frame(BufferedImage i,MountainWorld w,double ms,String d,int patches,MountainCamera camera,PlanetPlay planets){
+            planetHeading=planets==null?"":planets.heading();planetControls=planets==null?"":planets.controls();planetStatus=planets==null?"":planets.companions();
             globe=camera.globe;markerY=camera.markerY(w);markerBehind=camera.markerBehind(w);
             terrainPatches=patches;
             image=i;paused=w.paused;x=w.x;z=w.z;y=w.y;time=w.time;renderMs=ms;device=d;
@@ -67,6 +70,7 @@ public final class MountainView extends View implements AutoCloseable {
             MountainRenderer renderer=new MountainRenderer();
             MountainAmbience ambience=null;
             try{
+                if(!Boolean.getBoolean("framework.windward.disableNetwork"))try{planets=new PlanetPlay(world);}catch(Exception e){System.err.println("Windward planet service unavailable: "+e.getMessage());}
                 renderer.open(world);
                 try{ambience=new MountainAmbience(new MountainAssets(MountainView.class.getClassLoader()));ambience.update(world);ambience.start();}
                 catch(Exception unavailable){System.err.println("Windward ambient audio unavailable: "+unavailable.getMessage());}
@@ -74,23 +78,25 @@ public final class MountainView extends View implements AutoCloseable {
                 while(!closed&&!Thread.currentThread().isInterrupted()){
                     long begin=System.nanoTime();double dt=Math.min(.2,(begin-last)/1e9);last=begin;
                     Runnable command;while((command=commands.poll())!=null)command.run();
-                    if(world.paused||world.journey.summaryOpen)accumulated=0;
+                    if(planets!=null&&planets.update(state,camera)){camera.reset();renderer.reload(world);}
+                    if(world.paused||world.journey.summaryOpen||(planets!=null&&planets.hostPaused))accumulated=0;
                     else{
                         accumulated+=dt;
                         while(accumulated>=MountainWorld.STEP){
                             world.step(((state&8)!=0?1:0)-((state&4)!=0?1:0),((state&1)!=0?1:0)-((state&2)!=0?1:0),(state&16)!=0,camera.yaw);
                             camera.transport(world);
+                            if(planets!=null)planets.fixedStep();
                             accumulated-=MountainWorld.STEP;
                         }
                     }
                     if(ambience!=null)ambience.update(world);
-                    long renderBegin=System.nanoTime();BufferedImage image=renderer.render(world,camera);
-                    frame=new Frame(image,world,(System.nanoTime()-renderBegin)/1e6,renderer.device,renderer.terrainSize(),camera);
+                    long renderBegin=System.nanoTime();BufferedImage image=renderer.render(world,camera,planets==null?java.util.Collections.emptyList():planets.remoteWorlds());
+                    frame=new Frame(image,world,(System.nanoTime()-renderBegin)/1e6,renderer.device,renderer.terrainSize(),camera,planets);
                     if(pending.compareAndSet(false,true))ui.sendMessage(ui.obtainMessage(0,null));
                     LockSupport.parkNanos(Math.max(0,(world.paused?100000000L:16666667L)-(System.nanoTime()-begin)));
                 }
             }catch(Throwable failure){error="场景启动失败："+failure;failure.printStackTrace();ui.sendMessage(ui.obtainMessage(0,null));}
-            finally{if(ambience!=null)ambience.close();renderer.close();}
+            finally{if(planets!=null)planets.close();if(ambience!=null)ambience.close();renderer.close();}
         },"windward-render");worker.setDaemon(true);worker.start();
     }
     private void queue(Runnable command){if(closed)return;commands.add(command);if(worker!=null)LockSupport.unpark(worker);}
@@ -114,6 +120,12 @@ public final class MountainView extends View implements AutoCloseable {
             panel(canvas,scale,599,my-31,2,24,color);
             panel(canvas,scale,612,my-51,204,32,0xed17333d);
             text(canvas,scale,"人物位置"+(f.markerY<.07||f.markerY>.80?"（屏幕外）":f.markerBehind?"（球体背面）":" · 你在这里"),622,my-29,16,color);
+        }
+        if(f!=null&&!f.planetHeading.isEmpty()){
+            panel(canvas,scale,460,24,450,102,0xe6234140);
+            text(canvas,scale,f.planetHeading,476,52,17,0xffffedbd);
+            text(canvas,scale,shortPlanetText(f.planetControls,32),476,80,14,0xffe4ead7);
+            text(canvas,scale,shortPlanetText(f.planetStatus,32),476,108,13,0xffb9d3c4);
         }
         // HUD uses window-scaled positions and text so resized windows remain usable.
         panel(canvas,scale,24,24,420,102,0xe6234140);
@@ -147,6 +159,7 @@ public final class MountainView extends View implements AutoCloseable {
         }
         canvas.restore();
     }
+    private static String shortPlanetText(String text,int limit){return text.codePointCount(0,text.length())<=limit?text:text.substring(0,text.offsetByCodePoints(0,limit-1))+"…";}
     private static void panel(Canvas c,double s,int x,int y,int w,int h,int color){c.fillRect((int)(x*s),(int)(y*s),(int)(w*s),(int)(h*s),color);}
     private static void text(Canvas c,double s,String value,int x,int y,int size,int color){c.drawText(value,(int)(x*s),(int)(y*s),Math.max(10,(int)(size*s)),color);}
     @Override public boolean dispatchKeyEvent(KeyEvent event){
@@ -156,12 +169,15 @@ public final class MountainView extends View implements AutoCloseable {
         if(event.getType()!=KeyEvent.DOWN)return false;
         if(!input.press(key))return true;
         if(key==KeyEvent.ESCAPE||key==KeyEvent.ENTER){input.clear();input.press(key);queue(()->{state=0;if(key==KeyEvent.ENTER&&world.journey.summaryOpen){world.journey.summaryOpen=false;world.paused=false;}else world.paused=!world.paused;});}
+        else if(key=='h')queue(()->{if(planets!=null)planets.toggleOpen();});
+        else if(key=='y'||key=='u')queue(()->{if(planets!=null)planets.approve(key=='y');});
+        else if(key=='b')queue(()->{state=0;if(planets!=null)planets.returnHome("");});
         else if(key=='g')queue(()->camera.globe=!camera.globe);
-        else if(key=='r'){input.clear();input.press(key);queue(()->{state=0;world.reset();camera.reset();});}
-        else if(key==' ')queue(world::jump);
+        else if(key=='r'){input.clear();input.press(key);queue(()->{state=0;if(planets!=null)planets.reset();else world.reset();camera.reset();});}
+        else if(key==' ')queue(()->{if(planets!=null)planets.jump();world.jump();});
         else if(key=='j')queue(()->world.combat.attack(world));
         else if(key=='k')queue(()->world.combat.dodge(world,((state&8)!=0?1:0)-((state&4)!=0?1:0),((state&1)!=0?1:0)-((state&2)!=0?1:0),camera.yaw));
-        else if(key=='e')queue(()->world.interact());
+        else if(key=='e')queue(()->{if(planets!=null)planets.interact();world.interact();});
         updateKeys();return true;
     }
     @Override protected boolean onTouchEvent(MotionEvent event){

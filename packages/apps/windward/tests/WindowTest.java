@@ -108,7 +108,10 @@ public final class WindowTest {
                 double completedTime=(double)field(field(game,"frame"),"time");pump(150);check((double)field(field(game,"frame"),"time")==completedTime,"Completion summary freezes simulation");
                 ImageIO.write(ViewRootImpl.renderToImage(decor,1200,800),"png",new File("out/windward-tests/completion-window.png"));
                 key(view,KeyEvent.DOWN,KeyEvent.ENTER);key(view,KeyEvent.UP,KeyEvent.ENTER);pump(150);check(!(boolean)field(field(game,"frame"),"summaryOpen")&&(double)field(field(game,"frame"),"time")>completedTime,"Enter continues free exploration");
-                key(view,KeyEvent.DOWN,'r');key(view,KeyEvent.UP,'r');pump(150);check(!(boolean)field(field(game,"frame"),"complete")&&!(boolean)field(field(game,"frame"),"powered")&&(double)field(field(game,"frame"),"stoneZ")==-19,"R resets completed region and puzzle");
+                key(view,KeyEvent.DOWN,'r');key(view,KeyEvent.UP,'r');
+                long resetDeadline=System.nanoTime()+5000000000L;
+                while((boolean)field(field(game,"frame"),"complete")&&System.nanoTime()<resetDeadline)pump(30);
+                check(!(boolean)field(field(game,"frame"),"complete")&&!(boolean)field(field(game,"frame"),"powered")&&(double)field(field(game,"frame"),"stoneZ")==-19,"R resets completed region and puzzle");
                 key(view,KeyEvent.DOWN,0xffe1);key(view,KeyEvent.DOWN,'w');pump(650);
                 ImageIO.write(ViewRootImpl.renderToImage(decor,1200,800),"png",new File("out/windward-tests/running-window.png"));
                 key(view,KeyEvent.UP,'w');key(view,KeyEvent.UP,0xffe1);

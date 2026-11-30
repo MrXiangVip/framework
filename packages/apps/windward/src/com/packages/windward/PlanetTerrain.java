@@ -77,6 +77,7 @@ final class PlanetTerrain {
     private final Map<Tile,List<Prop>> props=new LinkedHashMap<Tile,List<Prop>>(128,.75f,true){
         @Override protected boolean removeEldestEntry(Map.Entry<Tile,List<Prop>> e){return size()>128;}
     };
+    void clear(){props.clear();neighbours.clear();}
     List<Prop> props(Tile tile){
         List<Prop> cached=props.get(tile);if(cached!=null)return cached;
         List<Prop> result=new ArrayList<>();

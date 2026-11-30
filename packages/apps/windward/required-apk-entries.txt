@@ -1,4 +1,10 @@
 com/packages/windward/MainActivity.class
+com/packages/windward/PlanetPlay.class
+com/packages/windward/PlanetHost.class
+com/packages/windward/PlanetClient.class
+com/packages/windward/PlanetWire.class
+com/packages/windward/PlanetSave.class
+com/packages/windward/PlanetPlayer.class
 com/packages/windward/MountainRenderer.class
 org/lwjgl/opengl/GL.class
 org/lwjgl/glfw/GLFW.class

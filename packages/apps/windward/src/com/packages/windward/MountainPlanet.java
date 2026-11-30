@@ -2,6 +2,7 @@ package com.packages.windward;
 
 /** A finite spherical world. Chart x/z are longitude/latitude times radius, y is radial altitude. */
 final class MountainPlanet {
+    static long seed;
     static final double RADIUS=1000, CIRCUMFERENCE=2*Math.PI*RADIUS;
     static final double WATER=-2;
     private static final Vec CAMP_LAKE=normal(150,-130);
@@ -63,8 +64,9 @@ final class MountainPlanet {
         double authored=.9*Math.sin(x*.075)*Math.cos(z*.065)+9*Math.exp(-((x-15)*(x-15)+(z+25)*(z+25))/290);
         authored=MountainVillage.level(x,z,authored);
         // Noise uses the 3D unit direction, so both longitude seams and poles share the same values.
-        double continental=Math.sin(n.x*8+n.y*3)*Math.cos(n.z*7-n.y*2);
-        double ridge=Math.max(0,Math.sin(n.x*17-n.z*11+n.y*5));
+        double phase=seed==0?0:(seed&0xffff)*(.000095873799);
+        double continental=Math.sin(n.x*8+n.y*3+phase)*Math.cos(n.z*7-n.y*2);
+        double ridge=Math.max(0,Math.sin(n.x*17-n.z*11+n.y*5+phase*.7));
         double terrain=9+18*continental+25*ridge*ridge
                 +3*Math.sin(n.x*43-n.z*29+n.y*11)+.7*Math.cos(n.x*93+n.y*71+n.z*57);
         // A reachable lake beyond the first valley, plus low continental basins worldwide.

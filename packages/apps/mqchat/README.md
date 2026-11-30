@@ -101,3 +101,6 @@ python3 tests/mqchat_packaging_test.py
 ```
 
 适配保留桌面框架的 JDBC SQLite、图片和备份路径输入；不依赖 Android SDK 的 Activity、SQLiteDatabase 或系统文件选择器。MQTT、加密协议、数据库格式和 Android 版 v2 备份保持兼容。可设置 `-Dframework.mqchat.autoConnect=false` 关闭启动自动连接，便于离线使用和测试。
+## 风起山野星球互访
+
+好友聊天页新增“访问星球”。双方保持 MQCHAT 和游戏运行，房主在游戏按 H 开放，访客点击该按钮，房主按 Y 批准后即可进入；访客按 B 返回。第一版要求局域网或可互通的虚拟局域网。详细说明见 [星球互访](../windward/design/planet-visits.md)。访问控制消息通过已有加密通道发送，不写入普通聊天记录。
