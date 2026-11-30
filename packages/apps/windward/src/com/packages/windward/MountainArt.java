@@ -17,6 +17,9 @@ final class MountainArt implements AutoCloseable {
     private final Map<String,Integer> textures=new HashMap<>(),lists=new HashMap<>();
     private final Map<String,MountainAssets.Model> models=new HashMap<>();
     TravellerRig traveller;
+    CampWorker worker,carrierWalk,carrierIdle;
+    private int millBody,millBlades;
+    private final Map<TravellerRig.Mesh,IntBuffer> carrierIndices=new IdentityHashMap<>();
     double handX,handY,handZ;
     boolean profile;double skinMs;
     private static final class SkinBuffer {
@@ -39,12 +42,20 @@ final class MountainArt implements AutoCloseable {
             }
             glDisable(GL_ALPHA_TEST);glDisable(GL_TEXTURE_2D);glEndList();
         }
+        MountainAssets.Model mill=models.get("village-mill");
+        millBody=millList(mill,false);millBlades=millList(mill,true);
         texture("ground-grass");texture("ground-dirt");texture("butterfly");texture("bird-wings");
+        worker=new CampWorker(assets);texture("worker");
+        for(TravellerRig.Mesh mesh:worker.rig.meshes){skinBuffers.put(mesh,new SkinBuffer(mesh));carrierIndices.put(mesh,CampWorker.carrierIndices(worker.rig,mesh));}
+        carrierWalk=new CampWorker(assets,worker.rig,"models/worker-carry.fbx");
+        carrierIdle=new CampWorker(assets,worker.rig,"models/worker-carry-idle.fbx");
         traveller=TravellerRig.load(assets);
         for(TravellerRig.Mesh mesh:traveller.meshes){texture(characterTexture(mesh.material));skinBuffers.put(mesh,new SkinBuffer(mesh));}
         System.out.println("Windward: loaded "+models.size()+" Meadow models ("+modelTriangles+" triangles), Fantasy "+traveller.meshes.size()+" meshes / "+traveller.boneCount+" bone bindings");
     }
     private static String forestTexture(String name,MountainAssets.Part part){
+        if(name.equals("fruit")&&part.leaves)return "birch-leaves";
+        if(name.startsWith("camp-"))return name;
         if(name.equals("pine")||name.equals("fern")||name.equals("lilypad"))return "generic-palette";
         if(part.leaves)return name.equals("birch")?"birch-leaves":"leaves";
         if(name.equals("grass"))return "grass-blades";
@@ -62,6 +73,7 @@ final class MountainArt implements AutoCloseable {
         Integer existing=textures.get(name);if(existing!=null)return existing;
         BufferedImage image;try(InputStream input=assets.resource("textures/"+name+".png")){image=ImageIO.read(input);}
         if(image==null)throw new IOException("Invalid texture: "+name);
+        if(name.equals("ground-grass"))image=GrassGround.detail(image);
         // Bound GPU memory for the original 4K character maps; full-size sources stay in APK.
         if(Math.max(image.getWidth(),image.getHeight())>1024){
             double scale=1024./Math.max(image.getWidth(),image.getHeight());
@@ -77,7 +89,7 @@ final class MountainArt implements AutoCloseable {
     }
     void groundTexture(boolean path){glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,textures.get(path?"ground-dirt":"ground-grass"));glColor3f(1,1,1);}
     PlantedMesh plant(String name,double x,double y,double z,double height,double angle,double radius){
-        return PlantedMesh.supports(name)?new PlantedMesh(models.get(name),x,y,z,height,angle,radius):null;
+        return PlantedMesh.supports(name)?new PlantedMesh(models.get(name),x,y,z,height,angle,radius,PlantedMesh.tree(name)):null;
     }
     void planted(String name,PlantedMesh mesh){
         glEnable(GL_TEXTURE_2D);glEnable(GL_ALPHA_TEST);glAlphaFunc(GL_GREATER,.35f);glColor3f(1,1,1);
@@ -85,7 +97,7 @@ final class MountainArt implements AutoCloseable {
         for(int p=0;p<mesh.parts.size();p++){
             glBindTexture(GL_TEXTURE_2D,textures.get(forestTexture(name,model.parts.get(p))));glBegin(GL_TRIANGLES);
             float[] v=mesh.parts.get(p);
-            for(int i=0;i<v.length;i+=8){glNormal3f(v[i+3],v[i+4],v[i+5]);glTexCoord2f(v[i+6],v[i+7]);glVertex3f(v[i],v[i+1],v[i+2]);}
+            for(int i=0;i<v.length;i+=8){if(name.equals("grass"))glNormal3f(0,1,0);else glNormal3f(v[i+3],v[i+4],v[i+5]);glTexCoord2f(v[i+6],v[i+7]);glVertex3f(v[i],v[i+1],v[i+2]);}
             glEnd();
         }
         glDisable(GL_ALPHA_TEST);glDisable(GL_TEXTURE_2D);
@@ -144,6 +156,45 @@ final class MountainArt implements AutoCloseable {
         glDisableClientState(GL_VERTEX_ARRAY);glDisableClientState(GL_NORMAL_ARRAY);glDisableClientState(GL_TEXTURE_COORD_ARRAY);
         glDisable(GL_ALPHA_TEST);glDisable(GL_TEXTURE_2D);glPopMatrix();
     }
+    void campWorker(double time){
+        drawWorker(worker,time,CampWorker.X,CampWorker.Z,Math.toRadians(110),false);
+    }
+    void carrier(double time){
+        MountainVillage.Carrier resident=MountainVillage.carrier(time);
+        drawWorker(resident.moving?carrierWalk:carrierIdle,resident.animationTime,resident.x,resident.z,resident.heading,true);
+    }
+    private void drawWorker(CampWorker animation,double time,double x,double z,double heading,boolean carrying){
+        TravellerRig rig=animation.rig;double[][] globals=animation.pose(time);
+        glPushMatrix();glTranslated(x,MountainWorld.ground(x,z),z);
+        glRotated(Math.toDegrees(heading),0,1,0);double scale=CampWorker.HEIGHT/rig.height();glScaled(scale,scale,scale);
+        glTranslated(0,-rig.minY,0);
+        glColor3f(1,1,1);glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,textures.get("worker"));
+        glEnableClientState(GL_VERTEX_ARRAY);glEnableClientState(GL_NORMAL_ARRAY);glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+        for(TravellerRig.Mesh mesh:rig.meshes){
+            SkinBuffer skin=skinBuffers.get(mesh);rig.skin(mesh,globals,skin.vertices,skin.work);
+            skin.buffer.clear();skin.buffer.put(skin.vertices).flip();
+            skin.buffer.position(0);glVertexPointer(3,GL_FLOAT,32,skin.buffer);skin.buffer.position(3);glNormalPointer(GL_FLOAT,32,skin.buffer);skin.buffer.position(6);glTexCoordPointer(2,GL_FLOAT,32,skin.buffer);
+            glDrawElements(GL_TRIANGLES,carrying?carrierIndices.get(mesh):mesh.indexBuffer);
+        }
+        glDisableClientState(GL_VERTEX_ARRAY);glDisableClientState(GL_NORMAL_ARRAY);glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+        glDisable(GL_TEXTURE_2D);glPopMatrix();
+    }
+    private int millList(MountainAssets.Model model,boolean blades){
+        int id=glGenLists(1);if(id==0)throw new IllegalStateException("Cannot cache windmill");
+        glNewList(id,GL_COMPILE);glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,textures.get("palette"));glColor3f(1,1,1);
+        glBegin(GL_TRIANGLES);
+        for(MountainAssets.Part part:model.parts)if(part.name.contains("Blades")==blades)
+            for(int i=0;i<part.vertices.length;i+=8){float[] v=part.vertices;glNormal3f(v[i+3],v[i+4],v[i+5]);glTexCoord2f(v[i+6],v[i+7]);glVertex3f(v[i],v[i+1],v[i+2]);}
+        glEnd();glDisable(GL_TEXTURE_2D);glEndList();return id;
+    }
+    void windmill(double time){
+        MountainAssets.Model m=models.get("village-mill");double scale=MountainVillage.MILL_HEIGHT/m.height();
+        glPushMatrix();glTranslated(MountainVillage.MILL_X,MountainWorld.ground(MountainVillage.MILL_X,MountainVillage.MILL_Z),MountainVillage.MILL_Z);
+        glScaled(scale,scale,scale);glTranslated(-(m.minX+m.maxX)/2,-m.minY,-(m.minZ+m.maxZ)/2);
+        glCallList(millBody);double[] pivot=m.rotorPivot;
+        glTranslated(pivot[0],pivot[1],pivot[2]);glRotated(time*28,0,0,1);glTranslated(-pivot[0],-pivot[1],-pivot[2]);
+        glCallList(millBlades);glPopMatrix();
+    }
     private static String textureName(String material){try{return characterTexture(material);}catch(IOException impossible){throw new IllegalStateException(impossible);}}
-    @Override public void close(){for(int id:lists.values())glDeleteLists(id,1);for(int id:textures.values())glDeleteTextures(id);lists.clear();textures.clear();skinBuffers.clear();}
+    @Override public void close(){if(millBody!=0)glDeleteLists(millBody,1);if(millBlades!=0)glDeleteLists(millBlades,1);for(int id:lists.values())glDeleteLists(id,1);for(int id:textures.values())glDeleteTextures(id);lists.clear();textures.clear();skinBuffers.clear();}
 }

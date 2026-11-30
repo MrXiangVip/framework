@@ -9,7 +9,7 @@ import static org.lwjgl.assimp.Assimp.*;
 
 /** Imports actual user-supplied FBX meshes. Arrays contain position, normal and UV. */
 final class MountainAssets {
-    static final String[] MODELS={"tree","birch","rock","roundrock","grass","flowers","mushrooms","tent","runestone","pine","fern","lilypad"};
+    static final String[] MODELS={"tree","birch","rock","roundrock","grass","flowers","mushrooms","tent","runestone","pine","fern","lilypad","camp-log","camp-cart","camp-box","camp-fire","village-cabin","village-mill","village-well","village-fence","fruit"};
     static final class Part {
         final String material,name;final float[] vertices;final boolean leaves;
         Part(String material,String name,float[] vertices,boolean leaves){this.material=material;this.name=name;this.vertices=vertices;this.leaves=leaves;}
@@ -17,7 +17,7 @@ final class MountainAssets {
     static final class Model {
         final List<Part> parts=new ArrayList<>();
         float minX=Float.POSITIVE_INFINITY,minY=minX,minZ=minX,maxX=-minX,maxY=-minX,maxZ=-minX;
-        int triangles;
+        int triangles;double[] rotorPivot;
         float height(){return maxY-minY;}
     }
     final ClassLoader loader;
@@ -25,6 +25,13 @@ final class MountainAssets {
     InputStream resource(String name)throws IOException{
         InputStream in=loader.getResourceAsStream("res/world/"+name);
         if(in==null)throw new IOException("缺少山野模型资源："+name);return in;
+    }
+    private static double[] rotorPivot(AINode node){
+        String name=node.mName().dataString();
+        if(name.contains("Blades")&&name.endsWith("_$AssimpFbx$_RotationPivot")){
+            AIMatrix4x4 m=node.mTransformation();return new double[]{m.a4(),m.b4(),m.c4()};
+        }
+        for(int i=0;i<node.mNumChildren();i++){double[] found=rotorPivot(AINode.create(node.mChildren().get(i)));if(found!=null)return found;}return null;
     }
     Model load(String name)throws IOException{
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
@@ -39,13 +46,21 @@ final class MountainAssets {
             }finally{aiReleasePropertyStore(properties);}
             if(scene==null)throw new IOException("模型读取失败 "+name+": "+aiGetErrorString());
             Model model=new Model();
+            if(name.equals("village-mill")){
+                AIScene source=aiImportFileFromMemory(buffer,0,"fbx");
+                if(source==null)throw new IOException("Missing windmill pivot source");
+                try{model.rotorPivot=rotorPivot(source.mRootNode());}finally{aiReleaseImport(source);}
+                if(model.rotorPivot==null)throw new IOException("Missing windmill blade rotation pivot");
+            }
             for(int m=0;m<scene.mNumMeshes();m++){
                 AIMesh mesh=AIMesh.create(scene.mMeshes().get(m));
                 String meshName=mesh.mName().dataString();
                 String lower=meshName.toLowerCase(Locale.ROOT);
                 int wanted=(name.equals("tree")||name.equals("birch")||name.equals("fruit")||name.equals("flowers"))?1:0;
                 java.util.regex.Matcher lod=java.util.regex.Pattern.compile("lod[_ ]?([0-9]+)").matcher(lower);
-                if(lod.find()&&Integer.parseInt(lod.group(1))!=wanted)continue;
+                boolean hasLod=lod.find();
+                if(name.startsWith("camp-")&&!hasLod)continue;
+                if(hasLod&&Integer.parseInt(lod.group(1))!=wanted)continue;
                 AIMaterial material=AIMaterial.create(scene.mMaterials().get(mesh.mMaterialIndex()));
                 AIString label=AIString.calloc();String mat;
                 try{aiGetMaterialString(material,AI_MATKEY_NAME,0,0,label);mat=label.dataString();}finally{label.free();}

@@ -30,23 +30,8 @@ final class TravellerRig {
     double minX=Double.POSITIVE_INFINITY,minY=minX,minZ=minX,maxX=-minX,maxY=-minX,maxZ=-minX;
     int boneCount; final Map<String,double[]> restDirections=new HashMap<>(),armLocalDirections=new HashMap<>();
     static TravellerRig load(MountainAssets assets)throws IOException{
-        TravellerRig rig=new TravellerRig();
-        try(Scene source=open(assets,"models/traveller.fbx")){
-            rig.readNodes(source.scene.mRootNode(),-1);
-            for(int i=0;i<source.scene.mNumMeshes();i++){
-                AIMesh mesh=AIMesh.create(source.scene.mMeshes().get(i));
-                if(mesh.mName().dataString().toLowerCase(Locale.ROOT).contains("sword"))continue;
-                rig.readMesh(mesh,findMeshNode(source.scene.mRootNode(),i,rig.nodeIds));
-                try(AIString label=AIString.calloc()){
-                    aiGetMaterialString(AIMaterial.create(source.scene.mMaterials().get(mesh.mMaterialIndex())),AI_MATKEY_NAME,0,0,label);
-                    rig.meshes.get(rig.meshes.size()-1).material=label.dataString();
-                }
-            }
-            if(source.scene.mNumAnimations()!=0)throw new IOException("Expected animation-free Fantasy source");
-        }
+        TravellerRig rig=load(assets,"models/traveller.fbx",true);
         double[][] globals=rig.globals(rig.bindPose());
-        for(Mesh mesh:rig.meshes){float[] out=new float[mesh.vertices.length];rig.skin(mesh,globals,out);for(int i=0;i<out.length;i+=8){rig.minX=Math.min(rig.minX,out[i]);rig.maxX=Math.max(rig.maxX,out[i]);rig.minY=Math.min(rig.minY,out[i+1]);rig.maxY=Math.max(rig.maxY,out[i+1]);rig.minZ=Math.min(rig.minZ,out[i+2]);rig.maxZ=Math.max(rig.maxZ,out[i+2]);}}
-        if(rig.boneCount==0||!Double.isFinite(rig.height())||rig.height()<=0)throw new IOException("Invalid Fantasy character skeleton");
         for(String side:new String[]{"l","r"}){
             int shoulder=rig.required("upperarm_"+side),hand=rig.required("hand_"+side);
             rig.restDirections.put(side,new double[]{globals[hand][3]-globals[shoulder][3],globals[hand][7]-globals[shoulder][7],globals[hand][11]-globals[shoulder][11]});
@@ -55,9 +40,28 @@ final class TravellerRig {
         }
         return rig;
     }
+    static TravellerRig load(MountainAssets assets,String path,boolean skipSword)throws IOException{
+        TravellerRig rig=new TravellerRig();
+        try(Scene source=open(assets,path)){
+            rig.readNodes(source.scene.mRootNode(),-1);
+            for(int i=0;i<source.scene.mNumMeshes();i++){
+                AIMesh mesh=AIMesh.create(source.scene.mMeshes().get(i));
+                if(skipSword&&mesh.mName().dataString().toLowerCase(Locale.ROOT).contains("sword"))continue;
+                rig.readMesh(mesh,findMeshNode(source.scene.mRootNode(),i,rig.nodeIds));
+                try(AIString label=AIString.calloc()){
+                    aiGetMaterialString(AIMaterial.create(source.scene.mMaterials().get(mesh.mMaterialIndex())),AI_MATKEY_NAME,0,0,label);
+                    rig.meshes.get(rig.meshes.size()-1).material=label.dataString();
+                }
+            }
+        }
+        double[][] globals=rig.globals(rig.bindPose());
+        for(Mesh mesh:rig.meshes){float[] out=new float[mesh.vertices.length];rig.skin(mesh,globals,out);for(int i=0;i<out.length;i+=8){rig.minX=Math.min(rig.minX,out[i]);rig.maxX=Math.max(rig.maxX,out[i]);rig.minY=Math.min(rig.minY,out[i+1]);rig.maxY=Math.max(rig.maxY,out[i+1]);rig.minZ=Math.min(rig.minZ,out[i+2]);rig.maxZ=Math.max(rig.maxZ,out[i+2]);}}
+        if(rig.boneCount==0||!Double.isFinite(rig.height())||rig.height()<=0)throw new IOException("Invalid Fantasy character skeleton");
+        return rig;
+    }
     int required(String name)throws IOException{Integer id=nodeIds.get(name);if(id==null)throw new IOException("Missing Fantasy joint: "+name);return id;}
     double height(){return maxY-minY;}
-    private int readNodes(AINode source,int parent){
+    int readNodes(AINode source,int parent){
         int index=nodes.size();String name=source.mName().dataString();nodeIds.put(name,index);
         try(AIVector3D scale=AIVector3D.calloc();AIVector3D position=AIVector3D.calloc();AIQuaternion rotation=AIQuaternion.calloc()){
             aiDecomposeMatrix(source.mTransformation(),scale,rotation,position);
@@ -226,12 +230,12 @@ final class TravellerRig {
     static double[] matrix(AIMatrix4x4 m){return new double[]{m.a1(),m.a2(),m.a3(),m.a4(),m.b1(),m.b2(),m.b3(),m.b4(),m.c1(),m.c2(),m.c3(),m.c4(),m.d1(),m.d2(),m.d3(),m.d4()};}
     static double[] multiply(double[] a,double[] b){double[] out=new double[16];multiply(a,b,out);return out;}
     static void multiply(double[] a,double[] b,double[] out){for(int row=0;row<4;row++)for(int col=0;col<4;col++){double value=0;for(int k=0;k<4;k++)value+=a[row*4+k]*b[k*4+col];out[row*4+col]=value;}}
-    private static final class Scene implements AutoCloseable {
+    static final class Scene implements AutoCloseable {
         final AIScene scene;final ByteBuffer bytes;
         Scene(AIScene scene,ByteBuffer bytes){this.scene=scene;this.bytes=bytes;}
         public void close(){aiReleaseImport(scene);MemoryUtil.memFree(bytes);}
     }
-    private static Scene open(MountainAssets assets,String path)throws IOException{
+    static Scene open(MountainAssets assets,String path)throws IOException{
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();try(InputStream in=assets.resource(path)){byte[] block=new byte[65536];int n;while((n=in.read(block))!=-1)bytes.write(block,0,n);}
         byte[] data=bytes.toByteArray();ByteBuffer buffer=MemoryUtil.memAlloc(data.length);buffer.put(data).flip();
         AIScene scene=aiImportFileFromMemory(buffer,aiProcess_Triangulate|aiProcess_GenNormals|aiProcess_JoinIdenticalVertices,"fbx");

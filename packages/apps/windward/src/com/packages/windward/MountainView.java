@@ -22,17 +22,20 @@ public final class MountainView extends View implements AutoCloseable {
     private Thread worker;
     private int state,lastX,lastY;
     private boolean dragging;
+    private int dragButton;
     private final Handler ui=new Handler(m->{pending.set(false);if(!closed)invalidate();return true;});
     static final class Frame {
         final BufferedImage image;
-        final boolean paused,nearRune,runeRead,climbing,gliding,swimming;
+        final boolean paused,nearRune,runeRead,climbing,gliding,swimming,globe,markerBehind;
+        final double markerY;
         final double x,z,y,time,renderMs,targetDistance,stamina;
         final int terrainPatches;
         final String device,objective,notice,traversalHint,enemyState,region;
         final int health,enemyHealth;
         final boolean enemyNearby,attacking,dodging,complete,summaryOpen,pushing,powered,treasure;
         final double completedAt,stoneZ;
-        Frame(BufferedImage i,MountainWorld w,double ms,String d,int patches){
+        Frame(BufferedImage i,MountainWorld w,double ms,String d,int patches,MountainCamera camera){
+            globe=camera.globe;markerY=camera.markerY(w);markerBehind=camera.markerBehind(w);
             terrainPatches=patches;
             image=i;paused=w.paused;x=w.x;z=w.z;y=w.y;time=w.time;renderMs=ms;device=d;
             region=MountainPlanet.region(w.x,w.z);
@@ -51,6 +54,8 @@ public final class MountainView extends View implements AutoCloseable {
             String puzzle=w.puzzle.hint(w);if(!puzzle.isEmpty())return puzzle;
             if(w.climbing)return "攀爬中 · W/S 上下  A/D 横移  E 松手";
             if(w.gliding)return "滑翔中 · 方向键控制  空格收起";
+            if(w.journey.nearWell(w))return "E 汲取井水 · 恢复体力";
+            if(Math.hypot(w.x+3,w.z-17)<5)return "西侧小路 → 风栖林村 · 木料工坊与果园";
             if(w.journey.nearCache(w))return w.journey.treasure?"遗物已收集":"E 打开遗物匣";
             return MountainTraversal.nearFace(w)?"E 抓住浅色岩面 · W 向上攀爬":"";
         }
@@ -60,8 +65,12 @@ public final class MountainView extends View implements AutoCloseable {
         if(worker!=null||closed)return;
         worker=new Thread(()->{
             MountainRenderer renderer=new MountainRenderer();
+            MountainAmbience ambience=null;
             try{
-                renderer.open(world);long last=System.nanoTime();double accumulated=0;
+                renderer.open(world);
+                try{ambience=new MountainAmbience(new MountainAssets(MountainView.class.getClassLoader()));ambience.update(world);ambience.start();}
+                catch(Exception unavailable){System.err.println("Windward ambient audio unavailable: "+unavailable.getMessage());}
+                long last=System.nanoTime();double accumulated=0;
                 while(!closed&&!Thread.currentThread().isInterrupted()){
                     long begin=System.nanoTime();double dt=Math.min(.2,(begin-last)/1e9);last=begin;
                     Runnable command;while((command=commands.poll())!=null)command.run();
@@ -74,13 +83,14 @@ public final class MountainView extends View implements AutoCloseable {
                             accumulated-=MountainWorld.STEP;
                         }
                     }
+                    if(ambience!=null)ambience.update(world);
                     long renderBegin=System.nanoTime();BufferedImage image=renderer.render(world,camera);
-                    frame=new Frame(image,world,(System.nanoTime()-renderBegin)/1e6,renderer.device,renderer.terrainSize());
+                    frame=new Frame(image,world,(System.nanoTime()-renderBegin)/1e6,renderer.device,renderer.terrainSize(),camera);
                     if(pending.compareAndSet(false,true))ui.sendMessage(ui.obtainMessage(0,null));
                     LockSupport.parkNanos(Math.max(0,(world.paused?100000000L:16666667L)-(System.nanoTime()-begin)));
                 }
             }catch(Throwable failure){error="场景启动失败："+failure;failure.printStackTrace();ui.sendMessage(ui.obtainMessage(0,null));}
-            finally{renderer.close();}
+            finally{if(ambience!=null)ambience.close();renderer.close();}
         },"windward-render");worker.setDaemon(true);worker.start();
     }
     private void queue(Runnable command){if(closed)return;commands.add(command);if(worker!=null)LockSupport.unpark(worker);}
@@ -96,13 +106,22 @@ public final class MountainView extends View implements AutoCloseable {
         Frame f=frame;
         if(f!=null)canvas.drawImage(f.image,ox,oy,(int)(1200*scale),(int)(800*scale));
         canvas.save();canvas.translate(ox,oy);
+        if(f!=null&&f.globe){
+            int my=(int)(MountainCamera.clamp(f.markerY,.07,.80)*800);
+            int color=f.markerBehind?0xff8dd5ff:0xffffca55;
+            panel(canvas,scale,594,my-6,12,12,0xff17333d);
+            panel(canvas,scale,597,my-3,6,6,color);
+            panel(canvas,scale,599,my-31,2,24,color);
+            panel(canvas,scale,612,my-51,204,32,0xed17333d);
+            text(canvas,scale,"人物位置"+(f.markerY<.07||f.markerY>.80?"（屏幕外）":f.markerBehind?"（球体背面）":" · 你在这里"),622,my-29,16,color);
+        }
         // HUD uses window-scaled positions and text so resized windows remain usable.
         panel(canvas,scale,24,24,420,102,0xe6234140);
         text(canvas,scale,"风起山野",44,64,28,0xffffedbd);
         text(canvas,scale,f==null?"山谷初行 · 寻找远处的风塔":f.objective,44,98,16,0xffd7e6d6);
         panel(canvas,scale,24,696,1152,80,0xe6234140);
-        text(canvas,scale,"WASD / 方向键 移动    Shift 奔跑    空格 跳跃    按住鼠标右键 转动镜头    滚轮 缩放",44,726,17,0xfff2edda);
-        text(canvas,scale,"J / 左键 攻击    K 闪避    E 互动 / 攀爬    空中空格 滑翔    G 星球视角    Esc 暂停    R 重开",44,754,15,0xffb9d3c4);
+        text(canvas,scale,f!=null&&f.globe?"地球模式 · 按住鼠标左键或右键拖动旋转    滚轮 缩放    G 返回人物视角":"WASD / 方向键 移动    Shift 奔跑    空格 跳跃    按住鼠标右键 转动镜头    滚轮 缩放",44,726,17,0xfff2edda);
+        text(canvas,scale,f!=null&&f.globe?"金色标记 人物位置    蓝色标记 人物位于球体背面    Esc 暂停    R 重开":"J / 左键 攻击    K 闪避    E 互动 / 攀爬    空中空格 滑翔    G 星球视角    Esc 暂停    R 重开",44,754,15,0xffb9d3c4);
         if(f==null)text(canvas,scale,error.isEmpty()?"正在打开山谷…":error,44,180,20,0xffffedbd);
         else{
             panel(canvas,scale,932,24,244,76,0xd9234140);
@@ -147,12 +166,13 @@ public final class MountainView extends View implements AutoCloseable {
     }
     @Override protected boolean onTouchEvent(MotionEvent event){
         if(event.getAction()==MotionEvent.ACTION_CANCEL){pause();return true;}
-        if(event.getAction()==MotionEvent.ACTION_DOWN){requestFocus();lastX=event.getX();lastY=event.getY();dragging=event.getButton()==3;if(event.getButton()==1)queue(()->world.combat.attack(world));return true;}
+        if(event.getAction()==MotionEvent.ACTION_DOWN){requestFocus();lastX=event.getX();lastY=event.getY();dragButton=event.getButton();dragging=dragButton==3||dragButton==1;if(dragButton==1)queue(()->{if(!camera.globe)world.combat.attack(world);});return true;}
         if(event.getAction()==MotionEvent.ACTION_UP){dragging=false;return true;}
         if(event.getAction()==MotionEvent.ACTION_MOVE&&dragging){
             double scale=Math.max(.1,Math.min(getWidth()/1200.,getHeight()/800.));
+            final int button=dragButton;
             final double dx=(event.getX()-lastX)/scale,dy=(event.getY()-lastY)/scale;lastX=event.getX();lastY=event.getY();
-            queue(()->{if(!world.paused)camera.orbit(dx,dy);});return true;
+            queue(()->{if(!world.paused&&(button==3||camera.globe))camera.orbit(dx,dy);});return true;
         }
         if(event.getAction()==MotionEvent.ACTION_SCROLL){final int delta=event.getScrollDelta();queue(()->{if(!world.paused)camera.zoom(delta);});return true;}
         return true;

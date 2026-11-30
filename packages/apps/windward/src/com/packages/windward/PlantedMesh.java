@@ -3,16 +3,23 @@ package com.packages.windward;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Static ground cover, baked against the same triangular surface used by walking. */
+/** Ground cover and tree roots, baked against the same triangular surface used by walking. */
 final class PlantedMesh {
     final List<float[]> parts=new ArrayList<>();
     double radius;
+    static boolean tree(String name){return name.equals("tree")||name.equals("birch")||name.equals("pine")||name.equals("fruit");}
     static boolean supports(String name){
-        return name.equals("grass")||name.equals("flowers")||name.equals("fern")||name.equals("mushrooms");
+        return tree(name)||name.equals("grass")||name.equals("flowers")||name.equals("fern")||name.equals("mushrooms");
     }
     PlantedMesh(MountainAssets.Model model,double x,double base,double z,double height,double angle,double horizontalRadius){
-        double scale=height/model.height(),horizontal=scale;
-        double cx=(model.minX+model.maxX)/2,cz=(model.minZ+model.maxZ)/2;
+        this(model,x,base,z,height,angle,horizontalRadius,false);
+    }
+    PlantedMesh(MountainAssets.Model model,double x,double base,double z,double height,double angle,double horizontalRadius,boolean tree){
+        // These imported tree FBXs put the trunk collar at (0,0,0), with roots below it.
+        // The crown bounds and deepest root are not the planting origin.
+        double root=tree?0:model.minY;
+        double scale=height/(model.maxY-root),horizontal=scale;
+        double cx=tree?0:(model.minX+model.maxX)/2,cz=tree?0:(model.minZ+model.maxZ)/2;
         if(horizontalRadius>0){
             double extent=0;
             for(MountainAssets.Part part:model.parts)for(int i=0;i<part.vertices.length;i+=8)
@@ -28,8 +35,12 @@ final class PlantedMesh {
                 double dx=c*px+s*pz,dz=-s*px+c*pz;
                 MountainPlanet.Vec direction=frame.point(dx,0,dz).unit();
                 double lon=MountainPlanet.longitude(direction),lat=MountainPlanet.latitude(direction);
-                // Slight burial hides the seam; height above the root plane is preserved.
-                double altitude=PlanetTerrain.ground(lon,lat)+(v[i+1]-model.minY)*scale-.015;
+                double stem=(v[i+1]-root)*scale;
+                double blend=tree?MountainCamera.clamp(1-Math.max(0,stem)/(height*.12),0,1):1;
+                if(tree)blend=blend*blend*(3-2*blend);
+                // Only roots/lower trunk follow the slope; upper trunk and crown keep their shape.
+                double ground=blend>0?PlanetTerrain.ground(lon,lat):base;
+                double altitude=base+stem+blend*(ground-base)-(tree?.04:.015);
                 MountainPlanet.Vec local=direction.mul(MountainPlanet.RADIUS+altitude).sub(frame.origin);
                 double lx=local.dot(frame.east),ly=local.dot(frame.up),lz=local.dot(frame.south);
                 v[i]=(float)(x+lx);v[i+1]=(float)ly;v[i+2]=(float)(z+lz);

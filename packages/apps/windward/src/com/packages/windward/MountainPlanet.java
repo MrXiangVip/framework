@@ -61,6 +61,7 @@ final class MountainPlanet {
     static double height(Vec n){
         double x=longitude(n),z=latitude(n),d=Math.hypot(x,z);
         double authored=.9*Math.sin(x*.075)*Math.cos(z*.065)+9*Math.exp(-((x-15)*(x-15)+(z+25)*(z+25))/290);
+        authored=MountainVillage.level(x,z,authored);
         // Noise uses the 3D unit direction, so both longitude seams and poles share the same values.
         double continental=Math.sin(n.x*8+n.y*3)*Math.cos(n.z*7-n.y*2);
         double ridge=Math.max(0,Math.sin(n.x*17-n.z*11+n.y*5));
@@ -74,6 +75,7 @@ final class MountainPlanet {
     }
     static double moisture(Vec n){return .5+.5*Math.sin(n.x*15+n.z*11+n.y*4);}
     static String region(double x,double z){
+        if(Math.hypot(x-MountainVillage.X,z-MountainVillage.Z)<20)return "风栖林村";
         double h=PlanetTerrain.ground(x,z);
         if(h<WATER-.9)return "碧水湖域";
         if(h<WATER+2.5)return "浅滩沙岸";

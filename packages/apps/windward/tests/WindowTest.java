@@ -42,6 +42,21 @@ public final class WindowTest {
                 key(view,KeyEvent.DOWN,'r');key(view,KeyEvent.UP,'r');pump(100);check(Math.abs((double)field(field(game,"frame"),"z")-12)<.01,"Restart returns to camp");
                 view.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN,400,300,3,0,0));view.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_MOVE,480,330,3,0,0));view.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_UP,480,330,3,0,0));pump(100);
                 check(Math.abs((double)field(field(game,"camera"),"yaw"))>.1,"Right drag rotates camera");
+                double surfaceYaw=(double)field(field(game,"camera"),"yaw");
+                key(view,KeyEvent.DOWN,'g');key(view,KeyEvent.UP,'g');pump(250);
+                check((boolean)field(field(game,"frame"),"globe"),"G enters globe mode");
+                ImageIO.write(ViewRootImpl.renderToImage(decor,1200,800),"png",new File("out/windward-tests/globe-player.png"));
+                double globeYaw=(double)field(field(game,"camera"),"globeYaw");
+                view.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN,400,300,1,0,0));
+                view.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_MOVE,560,100,1,0,0));
+                view.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_UP,560,100,1,0,0));pump(250);
+                check(Math.abs((double)field(field(game,"camera"),"globeYaw")-globeYaw)>.1,"Left drag rotates globe");
+                check((double)field(field(field(game,"world"),"combat"),"attackTime")<0,"Globe left drag does not attack");
+                check((boolean)field(field(game,"frame"),"markerBehind"),"Globe marks player on far side");
+                ImageIO.write(ViewRootImpl.renderToImage(decor,1200,800),"png",new File("out/windward-tests/globe-dragged.png"));
+                key(view,KeyEvent.DOWN,'g');key(view,KeyEvent.UP,'g');pump(150);
+                check(!(boolean)field(field(game,"frame"),"globe"),"G returns to surface mode");
+                check(Math.abs((double)field(field(game,"camera"),"yaw")-surfaceYaw)<.001,"Globe drag preserves surface camera");
                 queue(game,()->{try{
                     Object w=field(game,"world");Method reset=w.getClass().getDeclaredMethod("reset");reset.setAccessible(true);reset.invoke(w);
                     set(w,"x",-7.0);set(w,"z",-10.6);Method floor=w.getClass().getDeclaredMethod("floor");floor.setAccessible(true);set(w,"y",floor.invoke(w));
@@ -57,7 +72,10 @@ public final class WindowTest {
                 queue(game,()->{try{Object w=field(game,"world");set(w,"x",-13.0);set(w,"z",-20.0);set(w,"y",8.0);set(w,"grounded",false);set(w,"vy",-3.0);}catch(Exception e){throw new RuntimeException(e);}});pump(100);
                 key(view,KeyEvent.DOWN,' ');key(view,KeyEvent.UP,' ');pump(150);check((boolean)field(field(game,"frame"),"gliding"),"Space key deploys airborne wing");
                 ImageIO.write(ViewRootImpl.renderToImage(decor,1200,800),"png",new File("out/windward-tests/gliding-window.png"));
-                key(view,KeyEvent.DOWN,'r');key(view,KeyEvent.UP,'r');pump(150);check(!(boolean)field(field(game,"frame"),"gliding")&&(double)field(field(game,"frame"),"stamina")==100,"R resets traversal through window");
+                key(view,KeyEvent.DOWN,'r');key(view,KeyEvent.UP,'r');pump(150);
+                long traversalResetDeadline=System.nanoTime()+5000000000L;
+                while(((boolean)field(field(game,"frame"),"gliding")||(double)field(field(game,"frame"),"stamina")<100)&&System.nanoTime()<traversalResetDeadline)pump(30);
+                check(!(boolean)field(field(game,"frame"),"gliding")&&(double)field(field(game,"frame"),"stamina")==100,"R resets traversal through window");
                 queue(game,()->{try{
                     Object w=field(game,"world");Method reset=w.getClass().getDeclaredMethod("reset");reset.setAccessible(true);reset.invoke(w);
                     set(w,"x",3.0);set(w,"z",-10.4);set(w,"facing",Math.PI);set(w,"visualFacing",Math.PI);

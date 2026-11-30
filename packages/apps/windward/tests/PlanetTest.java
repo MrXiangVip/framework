@@ -87,6 +87,19 @@ public final class PlanetTest {
         for(int i=0;i<150;i++)w.step(0,0,false,0);near(w.y,w.floor(),1e-8,"Polar gravity lands on spherical terrain");
         w.reset();camera.reset();camera.globe=true;camera.update(w);
         near(MountainPlanet.frame(w.x,w.z).point(camera.eyeX-w.x,camera.eyeY,camera.eyeZ-w.z).length(),3000,1e-8,"Overview camera orbits sphere centre");
+        double surfaceYaw=camera.yaw,surfacePitch=camera.pitch;
+        double beforeX=camera.eyeX;camera.orbit(150,-300);camera.update(w);
+        check(Math.abs(camera.eyeX-beforeX)>100,"Globe horizontal drag rotates around centre");
+        check(camera.globePitch<0,"Globe vertical drag reaches southern hemisphere");
+        near(camera.yaw,surfaceYaw,1e-9,"Globe drag preserves surface yaw");near(camera.pitch,surfacePitch,1e-9,"Globe drag preserves surface pitch");
+        check(camera.markerBehind(w),"Player label identifies far hemisphere");
+        camera.orbit(0,100000);camera.update(w);
+        check(camera.globePitch<Math.PI/2&&camera.markerY(w)>.45,"Pole clamp keeps view and marker finite");
+        check(!camera.markerBehind(w),"Player label identifies visible hemisphere");
+        camera.orbit(100000,-100000);camera.update(w);
+        check(Double.isFinite(camera.eyeX)&&Double.isFinite(camera.markerY(w)),"Large drags remain finite");
+        near(MountainPlanet.frame(w.x,w.z).point(camera.eyeX-w.x,camera.eyeY,camera.eyeZ-w.z).length(),3000,1e-8,"Dragging preserves orbit radius");
+        camera.zoom(1000);near(camera.globeDistance,1500,0,"Globe near zoom limit");camera.zoom(-1000);near(camera.globeDistance,5000,0,"Globe far zoom limit");
         camera.globe=false;camera.update(w);check(camera.eyeY<20,"Return to normal surface camera");
     }
     static void waterAndHabitats(){

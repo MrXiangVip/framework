@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Select portable Meadow Forest/Fantasy assets; never modify the source packages."""
+"""Select portable scene, character and ambience assets; never modify source packages."""
 from pathlib import Path
 import gzip
 import hashlib
@@ -19,6 +19,9 @@ MODELS = {
     'grass': 'SM_Env_Grass_Med_Clump_01.fbx', 'flowers': 'SM_Env_Wildflowers_Patch_01.fbx',
     'mushrooms': 'SM_Prop_Mushroom_Group_03.fbx', 'tent': 'SM_Prop_Camp_Tent_01.fbx',
     'runestone': 'SM_Prop_StoneRunes_01.fbx',
+    'village-cabin':'SM_Bld_Stone_Cabin_01.fbx', 'village-mill':'SM_Bld_Windmill_01.fbx',
+    'village-well':'SM_Prop_Well_01.fbx', 'village-fence':'SM_Prop_Meadow_Fence_01.fbx',
+    'fruit':'SM_Env_Tree_Fruit_01.fbx',
 }
 TEXTURES = {
     'palette': 'Textures/PolygonNatureBiomes_Meadow_Texture_01.png',
@@ -117,12 +120,64 @@ def main():
             save(package,source,fantasy[source],archive.extractfile(member).read())
             found.add(source)
     if found != set(fantasy): raise ValueError('Missing selected Fantasy data')
+    package = ROOT/'external/unity/toon-rts/Toon RTS Units - Barbarians 1.1.unitypackage'
+    base = 'Assets/Toon_RTS/Barbarians/'
+    worker = {
+        base+'models/single_mesh/BRB_SM_worker.FBX':'models/worker.fbx',
+        base+'animation/Worker/BRB_worker_12_working_A.FBX':'models/worker-work.fbx',
+        base+'models/Materials/BRB_StandardUnits_texture.tga':'textures/worker.png',
+        base+'animation/Worker/BRB_worker_wood_02_walk.FBX':'models/worker-carry.fbx',
+        base+'animation/Worker/BRB_worker_wood_01_idle.FBX':'models/worker-carry-idle.fbx',
+    }
+    selected = {}
+    with gzip.open(package, 'rb') as stream, tarfile.open(fileobj=stream, mode='r|') as archive:
+        for member in archive:
+            if member.name.endswith('/pathname'):
+                source = archive.extractfile(member).read().decode('utf-8').split('\n')[0].rstrip('\0\r')
+                if source in worker: selected[member.name.rsplit('/',1)[0]+'/asset'] = source
+    if set(selected.values()) != set(worker): raise ValueError('Missing worker assets')
+    found = set()
+    with gzip.open(package, 'rb') as stream, tarfile.open(fileobj=stream, mode='r|') as archive:
+        for member in archive:
+            source = selected.get(member.name)
+            if source is not None:
+                save(package,source,worker[source],archive.extractfile(member).read())
+                found.add(source)
+    if found != set(worker): raise ValueError('Missing worker asset data')
+    package = ROOT/'external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage'
+    base = 'Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/'
+    highlands = {base+'Meshes/Camp/'+source:'models/'+name+'.fbx' for source,name in {
+        'Log_1.fbx':'camp-log','Cart.fbx':'camp-cart','Box_1.fbx':'camp-box','Bonfire.fbx':'camp-fire',
+    }.items()}
+    highlands.update({base+'Textures/Camp/'+source:'textures/'+name+'.png' for source,name in {
+        'Log_Albedo.png':'camp-log','Cart_Albedo.png':'camp-cart',
+        'Box_Albedo.png':'camp-box','Boiler_Bonfire_Albedo.png':'camp-fire',
+    }.items()})
+    highlands.update({base+'Audio/'+source:'audio/'+name+'.wav' for source,name in {
+        'Environment/Fire/Fire_1.wav':'camp-fire','Forest/Winds/Wind_1.wav':'forest-wind',
+        'Forest/Ravens/Crow_1.wav':'forest-bird',
+    }.items()})
+    selected = {}
+    with gzip.open(package, 'rb') as stream, tarfile.open(fileobj=stream, mode='r|') as archive:
+        for member in archive:
+            if member.name.endswith('/pathname'):
+                source = archive.extractfile(member).read().decode('utf-8').split('\n')[0].rstrip('\0\r')
+                if source in highlands: selected[member.name.rsplit('/',1)[0]+'/asset'] = source
+    if set(selected.values()) != set(highlands): raise ValueError('Missing Highlands assets')
+    found = set()
+    with gzip.open(package, 'rb') as stream, tarfile.open(fileobj=stream, mode='r|') as archive:
+        for member in archive:
+            source = selected.get(member.name)
+            if source is not None:
+                save(package,source,highlands[source],archive.extractfile(member).read())
+                found.add(source)
+    if found != set(highlands): raise ValueError('Missing Highlands asset data')
     manifest = APP/'res/world/asset-manifest.json'
     manifest.write_text(json.dumps({'forest_input':'external/extracted/meadow-forest/res/forest/complete', 'assets':sorted(records,key=lambda r:r['output'])},ensure_ascii=False,indent=2)+'\n')
     required = APP/'required-apk-entries.txt'
     lines = [s for s in required.read_text().splitlines() if not s.startswith('res/world/')]
     lines += ['res/world/asset-manifest.json'] + sorted(r['output'] for r in records)
     required.write_text('\n'.join(dict.fromkeys(lines))+'\n')
-    print('Imported',len(records),'assets from two original packages;',sum((APP/r['output']).stat().st_size for r in records),'runtime bytes')
+    print('Imported',len(records),'assets from four original packages;',sum((APP/r['output']).stat().st_size for r in records),'runtime bytes')
 
 if __name__ == '__main__': main()

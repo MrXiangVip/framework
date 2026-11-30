@@ -6,11 +6,11 @@ final class MountainJourney {
     static final String[] NAMES={"营地","林间路标","山脊岔口","风塔山脚"};
     int stage=1;
     static final double CACHE_X=-17,CACHE_Z=-23;
-    boolean runeRead,summit,treasure,complete,summaryOpen;
+    boolean runeRead,summit,treasure,complete,summaryOpen,villageFound;
     double completedAt;
     double noticeUntil;
     String notice="";
-    void reset(){stage=1;runeRead=summit=treasure=complete=summaryOpen=false;completedAt=0;noticeUntil=0;notice="";}
+    void reset(){stage=1;runeRead=summit=treasure=complete=summaryOpen=villageFound=false;completedAt=0;noticeUntil=0;notice="";}
     boolean arrived(){return stage==ROUTE.length;}
     double targetX(){return ROUTE[Math.min(stage,ROUTE.length-1)][0];}
     double targetZ(){return ROUTE[Math.min(stage,ROUTE.length-1)][1];}
@@ -40,16 +40,21 @@ final class MountainJourney {
         return summit?"从岩台滑翔 · 寻找西北方的遗物":"沿山路前往"+NAMES[stage];
     }
     void update(MountainWorld w){
+        if(!villageFound&&w.grounded&&Math.hypot(w.x-MountainVillage.X,w.z-MountainVillage.Z)<18){
+            villageFound=true;tell(w,"发现风栖林村：木料区的工人正在劳作，井水可以恢复体力。",7);
+        }
         if(!complete&&!arrived()&&w.grounded&&Math.hypot(w.x-targetX(),w.z-targetZ())<3){
             stage++;notice=arrived()?"发现古老风塔：东侧石轨似乎连接着塔旁石台。":stage==2?"穿过林间，前方山路通向山脊。":"抵达山脊。岔路旁似乎有一块古老符文石。";
             noticeUntil=w.time+6;
         }
     }
     void tell(MountainWorld w,String text,double seconds){notice=text;noticeUntil=w.time+seconds;}
+    boolean nearWell(MountainWorld w){return w.grounded&&Math.hypot(w.x+31,w.z-25)<2.6;}
     boolean nearCache(MountainWorld w){return w.grounded&&Math.hypot(w.x-CACHE_X,w.z-CACHE_Z)<2.4;}
     boolean nearRune(MountainWorld w){return w.grounded&&Math.hypot(w.x-w.rune.x,w.z-w.rune.z)<3;}
     void interact(MountainWorld w){
         if(w.paused)return;
+        if(nearWell(w)){w.stamina=100;tell(w,"饮用清凉的井水，体力已恢复。",4);return;}
         if(nearCache(w)){if(!treasure){treasure=true;tell(w,"获得：风之印记。山谷隐藏的遗物已找到！",8);}return;}
         if(!nearRune(w))return;
         runeRead=true;notice="石刻：攀上西侧岩台，乘风寻找遗物。";noticeUntil=w.time+7;

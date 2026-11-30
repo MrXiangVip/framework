@@ -16,15 +16,19 @@ final class MountainWorld {
     final MountainJourney journey=new MountainJourney();
     final List<Obstacle> trees=new ArrayList<>(), rocks=new ArrayList<>();
     final Obstacle tent=new Obstacle(-7,12,2.2,2.6),rune=new Obstacle(12,-22,.9,2.3);
-    final List<Obstacle> props=Arrays.asList(tent,rune);
+    final List<Obstacle> props=new ArrayList<>(Arrays.asList(tent,rune,
+        new Obstacle(CampWorker.X,CampWorker.Z,.4,CampWorker.HEIGHT),
+        new Obstacle(CampWorker.STUMP_X,CampWorker.STUMP_Z,.32,.65)));
     double x,z,y,vy,facing,time,distance;
     double stamina=100;boolean climbing,gliding;
     double gait,locomotion,runBlend,airBlend,landing,visualFacing,swimBlend,swimPhase;
     boolean grounded=true,paused,moving;
     MountainWorld(){
+        MountainCamp.addSolids(props);MountainVillage.addSolids(props);
         for(int i=0;i<65;i++){
             double tx=-43+(i*17%86),tz=-40+(i*29%82);
-            if((tx>16&&tx<28&&tz>-33&&tz<-15)||MountainTraversal.inside(tx,tz,5)||Math.hypot(tx+13,tz+20)<10||Math.hypot(tx,tz)<9||Math.hypot(tx,tz-12)<15||Math.abs(tx-pathX(tz))<4||Math.hypot(tx-15,tz+25)<8)continue;
+            if(MountainVillage.clearing(tx,tz))continue;
+            if((tx>16&&tx<28&&tz>-33&&tz<-15)||MountainTraversal.inside(tx,tz,5)||Math.hypot(tx+13,tz+20)<10||Math.hypot(tx,tz)<9||Math.hypot(tx,tz-12)<15||Math.hypot(tx+9,tz-12)<11||Math.abs(tx-pathX(tz))<4||Math.hypot(tx-15,tz+25)<8)continue;
             trees.add(new Obstacle(tx,tz,.65,5+i%4));
         }
         rocks.add(new Obstacle(-5,8,1.8,2.2));rocks.add(new Obstacle(7,-9,2,2.8));
@@ -38,6 +42,7 @@ final class MountainWorld {
     boolean blocked(double px,double pz){return solidAt(px,pz,y);}
     boolean solidAt(double px,double pz,double feet){return puzzle.blocks(px,pz,feet,RADIUS)||staticSolidAt(px,pz,feet);}
     boolean staticSolidAt(double px,double pz,double feet){
+        if(MountainVillage.carrierBlocks(px,pz,feet,RADIUS,time))return true;
         if(MountainTraversal.inside(px,pz,RADIUS)&&feet<MountainTraversal.TOP-.05)return true;
         for(Obstacle o:trees)if(Math.hypot(px-o.x,pz-o.z)<o.r+RADIUS&&feet<ground(o.x,o.z)+o.height)return true;
         for(Obstacle o:rocks)if(Math.hypot(px-o.x,pz-o.z)<o.r+RADIUS&&feet<ground(o.x,o.z)+o.height)return true;

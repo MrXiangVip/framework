@@ -99,15 +99,25 @@ final class MountainRenderer implements AutoCloseable {
         glMultMatrixd(MountainPlanet.frame(w.x,w.z).inverse());
         glLightfv(GL_LIGHT0,GL_POSITION,new float[]{-30,65,20,0});
         long begin=profile?stage():0;
+        campLight(w);
         drawScene(w,camera);
         drawWildlife(w);
         if(profile){glFinish();sceneMs=elapsed(begin);begin=stage();}
         glPushMatrix();surface(w.x,w.z);contactShadow(w);
         art.profile=profile;art.character(w);glPopMatrix();
         if(profile){glFinish();characterMs=elapsed(begin);skinMs=art.skinMs;begin=stage();}
+        if(MountainPlanet.distance(w.x,w.z,CampWorker.X,CampWorker.Z)<100){
+            glPushMatrix();surface(CampWorker.X,CampWorker.Z);art.campWorker(w.time);glPopMatrix();
+        }
+        if(MountainPlanet.distance(w.x,w.z,MountainVillage.X,MountainVillage.Z)<140){
+            glPushMatrix();surface(MountainVillage.MILL_X,MountainVillage.MILL_Z);art.windmill(w.time);glPopMatrix();
+            MountainVillage.Carrier carrier=MountainVillage.carrier(w.time);
+            glPushMatrix();surface(carrier.x,carrier.z);art.carrier(w.time);glPopMatrix();
+        }
         traversalObjects(w);
         combatObjects(w,art);
         if(MountainPlanet.distance(w.x,w.z,22,-25)<250){glPushMatrix();surface(22,-25);puzzleObjects(w);glPopMatrix();}
+        campFlames(w);
         waterRipples(w);
         if(profile){glFinish();propsMs=elapsed(begin);begin=stage();}
         glReadPixels(0,0,WIDTH,HEIGHT,GL_BGRA,GL_UNSIGNED_INT_8_8_8_8_REV,pixels);
@@ -259,7 +269,7 @@ final class MountainRenderer implements AutoCloseable {
             for(int z=0;z<count;z++)for(int x=0;x<count;x++){
                 MountainPlanet.Vec n=PlanetTerrain.direction(tile.face,tile.u()+(x+.5)*step,tile.v()+(z+.5)*step);
                 double px=MountainPlanet.longitude(n),pz=MountainPlanet.latitude(n);
-                boolean path=Math.abs(px)<50&&Math.abs(pz)<50&&(Math.abs(px-MountainWorld.pathX(pz))<1.8||(pz>-11&&pz<-3&&Math.abs(px-(-7*(-3-pz)/8))<1.3));
+                boolean path=MountainVillage.path(px,pz)||Math.abs(px)<50&&Math.abs(pz)<50&&(Math.abs(px-MountainWorld.pathX(pz))<1.8||(pz>-11&&pz<-3&&Math.abs(px-(-7*(-3-pz)/8))<1.3));
                 if(path!=(material==1))continue;
                 planetTriangle(points[z][x],points[z][x+1],points[z+1][x],path);
                 planetTriangle(points[z+1][x+1],points[z+1][x],points[z][x+1],path);
@@ -292,6 +302,35 @@ final class MountainRenderer implements AutoCloseable {
         glEnd();glEnable(GL_LIGHTING);glColor3f(1,1,1);
         return radius;
     }
+    /** Small static batches keep thousands of grounded tufts cheap to draw and cull. */
+    private void meadowGrass(MountainWorld w){
+        java.util.Random random=new java.util.Random(0x4d4541444f57L);
+        for(int gz=0;gz<12;gz++)for(int gx=0;gx<12;gx++){
+            double cx=-44+gx*8,cz=-42+gz*8;
+            java.util.List<double[]> spots=new java.util.ArrayList<>();
+            for(int i=0;i<40;i++){
+                double x=cx-4+random.nextDouble()*8,z=cz-4+random.nextDouble()*8;
+                if(random.nextDouble()>.35+.6*GrassGround.variation(MountainPlanet.normal(x,z))||!GrassGround.accepts(w,x,z))continue;
+                spots.add(new double[]{x,z,.13+random.nextDouble()*.23,random.nextDouble()*360});
+            }
+            if(spots.isEmpty())continue;
+            int id=glGenLists(1);if(id==0)throw new IllegalStateException("Cannot cache meadow grass");
+            MountainPlanet.Vec center=MountainPlanet.position(cx,MountainWorld.ground(cx,cz),cz);
+            double radius=0;
+            java.util.List<PlantedMesh> plants=new java.util.ArrayList<>();
+            for(double[] s:spots){
+                double ground=MountainWorld.ground(s[0],s[1]);
+                PlantedMesh plant=art.plant("grass",s[0],ground,s[1],s[2],s[3],0);plants.add(plant);
+                radius=Math.max(radius,MountainPlanet.position(s[0],ground+s[2]/2,s[1]).sub(center).length()+plant.radius);
+            }
+            scene.add(new StaticDraw(id,center.x,center.y,center.z,radius+.1));
+            glNewList(id,GL_COMPILE);
+            for(int i=0;i<spots.size();i++){
+                double[] s=spots.get(i);glPushMatrix();surface(s[0],s[1]);art.planted("grass",plants.get(i));glPopMatrix();
+            }
+            glEndList();
+        }
+    }
     private static void planetTriangle(MountainPlanet.Vec a,MountainPlanet.Vec b,MountainPlanet.Vec c,boolean path){
         planetTriangle(a,b,c,path,false);
     }
@@ -315,7 +354,10 @@ final class MountainRenderer implements AutoCloseable {
             double rock=smooth((h-24)/12),snow=smooth((Math.abs(n.z)-.76)/.13);
             int soil=mix(mix(0xe7d5ad,0xbcb8ab,rock),0xf0eee1,snow);
             glColor4d((soil>>16&255)/255.,(soil>>8&255)/255.,(soil&255)/255.,exterior*Math.max(1-smooth((h-MountainPlanet.WATER)/3),Math.max(rock,snow)));
-        }else color(path?0xffffff:mix(0xffffff,tint,exterior));
+        }else{
+            int grass=mix(0xb4c3a0,0xf2edc7,GrassGround.variation(n));
+            color(path?0xffffff:mix(grass,tint,exterior));
+        }
         // Continuous world-direction texturing; no resource allocation per rendered frame.
         glTexCoord2d((p.x+p.y*.37)/5,(p.z+p.y*.23)/5);glVertex3d(p.x,p.y,p.z);
     }
@@ -349,6 +391,29 @@ final class MountainRenderer implements AutoCloseable {
         color(mix(0x8ddbc9,0x247fba,MountainCamera.clamp(depth+variation,0,1)));
         glVertex3d(v.point.x,v.point.y,v.point.z);
     }
+    private static void campLight(MountainWorld w){
+        if(MountainPlanet.distance(w.x,w.z,MountainCamp.FIRE_X,MountainCamp.FIRE_Z)>30){glDisable(GL_LIGHT1);return;}
+        MountainPlanet.Vec p=MountainPlanet.position(MountainCamp.FIRE_X,MountainWorld.ground(MountainCamp.FIRE_X,MountainCamp.FIRE_Z)+.7,MountainCamp.FIRE_Z);
+        glEnable(GL_LIGHT1);glLightfv(GL_LIGHT1,GL_POSITION,new float[]{(float)p.x,(float)p.y,(float)p.z,1});
+        float flicker=(float)(.8+.1*Math.sin(w.time*13)+.1*Math.sin(w.time*19));
+        glLightfv(GL_LIGHT1,GL_DIFFUSE,new float[]{flicker,.38f*flicker,.08f*flicker,1});
+        glLightf(GL_LIGHT1,GL_CONSTANT_ATTENUATION,1);glLightf(GL_LIGHT1,GL_LINEAR_ATTENUATION,.8f);glLightf(GL_LIGHT1,GL_QUADRATIC_ATTENUATION,.25f);
+    }
+    private static void campFlames(MountainWorld w){
+        double x=MountainCamp.FIRE_X,z=MountainCamp.FIRE_Z;
+        if(MountainPlanet.distance(w.x,w.z,x,z)>100)return;
+        glPushMatrix();surface(x,z);glTranslated(x,MountainWorld.ground(x,z)+.25,z);
+        glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthMask(false);
+        for(int layer=0;layer<3;layer++)for(int plane=0;plane<3;plane++){
+            double angle=plane*Math.PI/3,wide=.30-layer*.075;
+            double height=(.85+.12*Math.sin(w.time*11+layer*2)+.08*Math.sin(w.time*17))*(1-layer*.23);
+            double sway=.08*Math.sin(w.time*7+layer);
+            glBegin(GL_TRIANGLES);glColor4d(1,.25+layer*.24,.025+layer*.13,.65);
+            glVertex3d(-Math.cos(angle)*wide,0,-Math.sin(angle)*wide);glVertex3d(Math.cos(angle)*wide,0,Math.sin(angle)*wide);
+            glColor4d(1,.65,.1,0);glVertex3d(sway,height,0);glEnd();
+        }
+        glDepthMask(true);glDisable(GL_BLEND);glEnable(GL_LIGHTING);glColor3f(1,1,1);glPopMatrix();
+    }
     private static void waterRipples(MountainWorld w){
         if(!w.swimming())return;
         glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(false);
@@ -377,6 +442,15 @@ final class MountainRenderer implements AutoCloseable {
         double terminalY=MountainWorld.ground(MountainPuzzle.TERMINAL_X,MountainPuzzle.TERMINAL_Z);
         cache(MountainPuzzle.TERMINAL_X,terminalY+.45,MountainPuzzle.TERMINAL_Z,.8,
             ()->cylinder(MountainPuzzle.TERMINAL_X,terminalY,MountainPuzzle.TERMINAL_Z,.55,.9,.4,0xb4b49b,8));
+        for(MountainVillage.Prop prop:MountainVillage.PROPS)
+            cacheModel(prop.model,prop.x,MountainWorld.ground(prop.x,prop.z)+prop.lift,prop.z,prop.height,prop.angle,prop.radius);
+        for(MountainCamp.Prop prop:MountainCamp.PROPS)
+            cacheModel(prop.model,prop.x,MountainWorld.ground(prop.x,prop.z)+prop.lift,prop.z,prop.height,prop.angle,prop.radius);
+        double stumpY=MountainWorld.ground(CampWorker.STUMP_X,CampWorker.STUMP_Z);
+        cache(CampWorker.STUMP_X,stumpY+.33,CampWorker.STUMP_Z,.55,()->{
+            cylinder(CampWorker.STUMP_X,stumpY,CampWorker.STUMP_Z,.32,.62,.32,0x795437,10);
+            cylinder(CampWorker.STUMP_X,stumpY+.62,CampWorker.STUMP_Z,.30,.03,.30,0xc49a64,10);
+        });
         int treeIndex=0;
         for(MountainWorld.Obstacle t:w.trees){
             String name=treeIndex++%3==0?"birch":"tree";
@@ -406,9 +480,10 @@ final class MountainRenderer implements AutoCloseable {
         cache(-3,MountainWorld.ground(-3,14),14,3,()->{
             for(int i=0;i<8;i++){double a=i*Math.PI/4,x=-3+Math.cos(a),z=14+Math.sin(a);cylinder(x,MountainWorld.ground(x,z),z,.26,.25,.2,0xaba797,6);}
         });
+        meadowGrass(w);
         for(int i=0;i<95;i++){
             double x=-44+i*19%88,z=-42+i*31%84;
-            if(Math.abs(x-MountainWorld.pathX(z))<2||Math.hypot(x,z-12)<4)continue;
+            if(Math.abs(x-MountainWorld.pathX(z))<2||Math.hypot(x,z-12)<4||MountainVillage.clearing(x,z))continue;
             cacheModel(i%9==0?"mushrooms":i%4==0?"flowers":"grass",x,MountainWorld.ground(x,z),z,i%9==0?.45:i%4==0?.18:.55,i*67,i%9==0?.35:i%4==0?0:.7);
         }
     }

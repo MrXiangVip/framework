@@ -108,6 +108,16 @@ public final class MountainTest {
             int sky=image.getRGB(450,15),ground=image.getRGB(450,550);check(sky!=ground,"Actual GL image contains terrain and sky");
             world.x=9;world.z=-17;world.y=MountainWorld.ground(world.x,world.z);camera.yaw=-.5;
             ImageIO.write(renderer.render(world,camera),"png",new File("out/windward-tests/hillside.png"));
+            for(int kind=0;kind<2;kind++){
+                MountainWorld.Obstacle target=null;double steepest=-1;
+                for(int i=0;i<world.trees.size();i++)if((i%3==0)==(kind==0)){
+                    MountainWorld.Obstacle tree=world.trees.get(i);
+                    double slope=Math.hypot(MountainWorld.ground(tree.x+.5,tree.z)-MountainWorld.ground(tree.x-.5,tree.z),MountainWorld.ground(tree.x,tree.z+.5)-MountainWorld.ground(tree.x,tree.z-.5));
+                    if(slope>steepest){steepest=slope;target=tree;}
+                }
+                world.reset();world.x=target.x+1.2;world.z=target.z+1.5;world.y=world.floor();camera.reset();camera.distance=5;camera.pitch=.2;
+                ImageIO.write(renderer.render(world,camera),"png",new File("out/windward-tests/tree-roots-"+kind+".png"));
+            }
             world.reset();world.facing=world.visualFacing=0;camera.reset();camera.distance=3.3;camera.pitch=.15;
             ImageIO.write(renderer.render(world,camera),"png",new File("out/windward-tests/traveller-front.png"));
             world.moving=true;world.gait=Math.PI/2;world.locomotion=1;

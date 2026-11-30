@@ -2,11 +2,60 @@
   "forest_input": "external/extracted/meadow-forest/res/forest/complete",
   "assets": [
     {
+      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Audio/Environment/Fire/Fire_1.wav",
+      "output": "res/world/audio/camp-fire.wav",
+      "source_sha256": "5404b83d69027433741bf86c1b3d3c8c438a89885a49c4079cd0af6d50da491f",
+      "sha256": "5404b83d69027433741bf86c1b3d3c8c438a89885a49c4079cd0af6d50da491f"
+    },
+    {
+      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Audio/Forest/Ravens/Crow_1.wav",
+      "output": "res/world/audio/forest-bird.wav",
+      "source_sha256": "a85b245cfaa00b922d94047ce81bfa57188f61a1d523a83b9758619e1f9d5677",
+      "sha256": "a85b245cfaa00b922d94047ce81bfa57188f61a1d523a83b9758619e1f9d5677"
+    },
+    {
+      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Audio/Forest/Winds/Wind_1.wav",
+      "output": "res/world/audio/forest-wind.wav",
+      "source_sha256": "8bd784cc29aedc0da11fc1a854cce0a1247e17f06bbda176a3365aed3fda73d0",
+      "sha256": "8bd784cc29aedc0da11fc1a854cce0a1247e17f06bbda176a3365aed3fda73d0"
+    },
+    {
       "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
       "source": "Assets/Synty/PolygonNatureBiomes/PNB_Meadow_Forest/Models/SM_Env_Tree_Birch_01.fbx",
       "output": "res/world/models/birch.fbx",
       "source_sha256": "3423534b45d0be5ef5b58ea3015f6beb848ed3ad7612885e6b1f642c6f81e23c",
       "sha256": "3423534b45d0be5ef5b58ea3015f6beb848ed3ad7612885e6b1f642c6f81e23c"
+    },
+    {
+      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Meshes/Camp/Box_1.fbx",
+      "output": "res/world/models/camp-box.fbx",
+      "source_sha256": "1a9af97acd7fc2367a457d104df2a0758ae5f9215f6e18b883938df7976759fa",
+      "sha256": "1a9af97acd7fc2367a457d104df2a0758ae5f9215f6e18b883938df7976759fa"
+    },
+    {
+      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Meshes/Camp/Cart.fbx",
+      "output": "res/world/models/camp-cart.fbx",
+      "source_sha256": "dfa1402f7dbfd8a3862ef34431411f223496b6476bbd5629a113e9ac697d95c9",
+      "sha256": "dfa1402f7dbfd8a3862ef34431411f223496b6476bbd5629a113e9ac697d95c9"
+    },
+    {
+      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Meshes/Camp/Bonfire.fbx",
+      "output": "res/world/models/camp-fire.fbx",
+      "source_sha256": "2dcb296f7fbd8acfa93e062698a7f123c2ce2377bfa4e8913f247ea66cae91ef",
+      "sha256": "2dcb296f7fbd8acfa93e062698a7f123c2ce2377bfa4e8913f247ea66cae91ef"
+    },
+    {
+      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Meshes/Camp/Log_1.fbx",
+      "output": "res/world/models/camp-log.fbx",
+      "source_sha256": "f9e9afbbae37bed27f74f2218b30c88f81c79b43ddfa69900b4daddfa7c4e171",
+      "sha256": "f9e9afbbae37bed27f74f2218b30c88f81c79b43ddfa69900b4daddfa7c4e171"
     },
     {
       "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
@@ -21,6 +70,13 @@
       "output": "res/world/models/flowers.fbx",
       "source_sha256": "8995c27059d3316e4475b07d1c92567306ba340546b83edd84d07f8d88f16d13",
       "sha256": "8995c27059d3316e4475b07d1c92567306ba340546b83edd84d07f8d88f16d13"
+    },
+    {
+      "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
+      "source": "Assets/Synty/PolygonNatureBiomes/PNB_Meadow_Forest/Models/SM_Env_Tree_Fruit_01.fbx",
+      "output": "res/world/models/fruit.fbx",
+      "source_sha256": "b836dfd2f0793a723ebcb6f352a4ccf55447dfc0939a90205b4bc5a6b4861df5",
+      "sha256": "b836dfd2f0793a723ebcb6f352a4ccf55447dfc0939a90205b4bc5a6b4861df5"
     },
     {
       "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
@@ -94,6 +150,62 @@
     },
     {
       "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
+      "source": "Assets/Synty/PolygonNatureBiomes/PNB_Meadow_Forest/Models/SM_Bld_Stone_Cabin_01.fbx",
+      "output": "res/world/models/village-cabin.fbx",
+      "source_sha256": "3c1a77f93543740e911fa2c37c9020f341050d4bdb339d26bcad0d650061036b",
+      "sha256": "3c1a77f93543740e911fa2c37c9020f341050d4bdb339d26bcad0d650061036b"
+    },
+    {
+      "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
+      "source": "Assets/Synty/PolygonNatureBiomes/PNB_Meadow_Forest/Models/SM_Prop_Meadow_Fence_01.fbx",
+      "output": "res/world/models/village-fence.fbx",
+      "source_sha256": "3fdd712221e15dcaaffd74a460a4a68dd55fe24a8e6b37ca1d44dfbe5b0163ff",
+      "sha256": "3fdd712221e15dcaaffd74a460a4a68dd55fe24a8e6b37ca1d44dfbe5b0163ff"
+    },
+    {
+      "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
+      "source": "Assets/Synty/PolygonNatureBiomes/PNB_Meadow_Forest/Models/SM_Bld_Windmill_01.fbx",
+      "output": "res/world/models/village-mill.fbx",
+      "source_sha256": "d45d4794e3d60dba2bb5c0458c292813d372626b634877b7571c1350b4474679",
+      "sha256": "d45d4794e3d60dba2bb5c0458c292813d372626b634877b7571c1350b4474679"
+    },
+    {
+      "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
+      "source": "Assets/Synty/PolygonNatureBiomes/PNB_Meadow_Forest/Models/SM_Prop_Well_01.fbx",
+      "output": "res/world/models/village-well.fbx",
+      "source_sha256": "93d2dc9802604c7a88b28fcbddc040d50cbe49d7a1e63bb85888b8f42aacea37",
+      "sha256": "93d2dc9802604c7a88b28fcbddc040d50cbe49d7a1e63bb85888b8f42aacea37"
+    },
+    {
+      "package": "external/unity/toon-rts/Toon RTS Units - Barbarians 1.1.unitypackage",
+      "source": "Assets/Toon_RTS/Barbarians/animation/Worker/BRB_worker_wood_01_idle.FBX",
+      "output": "res/world/models/worker-carry-idle.fbx",
+      "source_sha256": "78dbb596eb801d66caa46b18bb78a3012ffda80bced2b9ae2206c5c9bf73b5b8",
+      "sha256": "78dbb596eb801d66caa46b18bb78a3012ffda80bced2b9ae2206c5c9bf73b5b8"
+    },
+    {
+      "package": "external/unity/toon-rts/Toon RTS Units - Barbarians 1.1.unitypackage",
+      "source": "Assets/Toon_RTS/Barbarians/animation/Worker/BRB_worker_wood_02_walk.FBX",
+      "output": "res/world/models/worker-carry.fbx",
+      "source_sha256": "e54cc11b741fc5bab2b203a5b758468ef415f916863edf3e7a5ddb2ac9712d77",
+      "sha256": "e54cc11b741fc5bab2b203a5b758468ef415f916863edf3e7a5ddb2ac9712d77"
+    },
+    {
+      "package": "external/unity/toon-rts/Toon RTS Units - Barbarians 1.1.unitypackage",
+      "source": "Assets/Toon_RTS/Barbarians/animation/Worker/BRB_worker_12_working_A.FBX",
+      "output": "res/world/models/worker-work.fbx",
+      "source_sha256": "cdaea54c65f6928700e930a98d010b94618ec84f8487d7540afc1589ea12db34",
+      "sha256": "cdaea54c65f6928700e930a98d010b94618ec84f8487d7540afc1589ea12db34"
+    },
+    {
+      "package": "external/unity/toon-rts/Toon RTS Units - Barbarians 1.1.unitypackage",
+      "source": "Assets/Toon_RTS/Barbarians/models/single_mesh/BRB_SM_worker.FBX",
+      "output": "res/world/models/worker.fbx",
+      "source_sha256": "ee042a933bee49966f6e1908dc5772805815ba6d90d8fbc707ff45561fb513ea",
+      "sha256": "ee042a933bee49966f6e1908dc5772805815ba6d90d8fbc707ff45561fb513ea"
+    },
+    {
+      "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
       "source": "Assets/Synty/PolygonNatureBiomes/PNB_Meadow_Forest/Textures/Plants/leafPatch_01.tga",
       "output": "res/world/textures/birch-leaves.png",
       "source_sha256": "c0bcf92379d3c037e28b8656e41e73bccddfc28f9767a67d9b2d503ca41f4c0d",
@@ -119,6 +231,34 @@
       "output": "res/world/textures/butterfly.png",
       "source_sha256": "fd100d51ac683e842b973dd78ae6f835c6a1cf12ffebb0453a3b2d1f95cd5fe9",
       "sha256": "fd100d51ac683e842b973dd78ae6f835c6a1cf12ffebb0453a3b2d1f95cd5fe9"
+    },
+    {
+      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Textures/Camp/Box_Albedo.png",
+      "output": "res/world/textures/camp-box.png",
+      "source_sha256": "b192d8a5949f9c6dae4fd86555e6553be0e5fb63a4c373337e8c7663db930370",
+      "sha256": "b192d8a5949f9c6dae4fd86555e6553be0e5fb63a4c373337e8c7663db930370"
+    },
+    {
+      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Textures/Camp/Cart_Albedo.png",
+      "output": "res/world/textures/camp-cart.png",
+      "source_sha256": "14af7455fbd49f1158c7aae237f74706822d323b4cab0b69cacb03ce083e3ec9",
+      "sha256": "14af7455fbd49f1158c7aae237f74706822d323b4cab0b69cacb03ce083e3ec9"
+    },
+    {
+      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Textures/Camp/Boiler_Bonfire_Albedo.png",
+      "output": "res/world/textures/camp-fire.png",
+      "source_sha256": "ae0e9accc1433ba3a71893f59066fc46bf5b705a9884e6b9a714df42f90f84d2",
+      "sha256": "ae0e9accc1433ba3a71893f59066fc46bf5b705a9884e6b9a714df42f90f84d2"
+    },
+    {
+      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Textures/Camp/Log_Albedo.png",
+      "output": "res/world/textures/camp-log.png",
+      "source_sha256": "ef232ef7b364e69c99b45789cf8967ca254f486c9c2c8865e36e8650c71e69a5",
+      "sha256": "ef232ef7b364e69c99b45789cf8967ca254f486c9c2c8865e36e8650c71e69a5"
     },
     {
       "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
@@ -189,6 +329,13 @@
       "output": "res/world/textures/traveller-hair.png",
       "source_sha256": "bb7bec2c538aacaa3c09055c094a36b035afe2cab3cfb79fd4037d1f6663dc25",
       "sha256": "c6a9c00db8bd7a817e0a6ffb2439feb79359a7409d429f41b354f646b2603e70"
+    },
+    {
+      "package": "external/unity/toon-rts/Toon RTS Units - Barbarians 1.1.unitypackage",
+      "source": "Assets/Toon_RTS/Barbarians/models/Materials/BRB_StandardUnits_texture.tga",
+      "output": "res/world/textures/worker.png",
+      "source_sha256": "0e6e632ef8853ddcf419598d59a01a25afb136cb5042648fecb4034a06700caa",
+      "sha256": "45cb11af3736124f308491b9ef520120dc2a7795d36df91111716fb815e796ba"
     }
   ]
 }
