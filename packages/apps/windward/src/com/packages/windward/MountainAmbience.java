@@ -35,27 +35,50 @@ final class MountainAmbience implements AutoCloseable {
         }
     }
     static final class Listener {
-        final double time,fire,forest;final boolean active;
-        Listener(MountainWorld world){
+        final double time,fire,forest,water,fall,stepAt;final int surface;final boolean active;
+        Listener(MountainWorld world){this(world,Double.NEGATIVE_INFINITY,0);}
+        Listener(MountainWorld world,double stepAt,int surface){
+            this.stepAt=stepAt;this.surface=surface;
             time=world.time;active=!world.paused&&!world.journey.summaryOpen&&world.combat.health>0;
             fire=fireGain(world.x,world.z);
             // Birds belong to the authored woodland, fading away during long journeys.
             forest=Math.max(0,1-MountainPlanet.distance(world.x,world.z,0,0)/180);
+            water=ExpeditionBiome.waterGain(world.x,world.z);
+            double d=MountainPlanet.distance(world.x,world.z,ExpeditionBiome.FALL_X,ExpeditionBiome.FALL_Z);
+            fall=Math.pow(Math.max(0,1-d/25),2)*.5;
         }
     }
     final Sound wind,fire,bird;
+    final Sound creek,waterfall;final Sound[] footsteps;
+    private double previousDistance,previousTime,stepAt=Double.NEGATIVE_INFINITY;private long stride;private int surface;
     private volatile Listener listener;
     private volatile boolean closed;
     private Thread thread;
     MountainAmbience(MountainAssets assets)throws Exception{
         wind=Sound.load(assets,"forest-wind");fire=Sound.load(assets,"camp-fire");bird=Sound.load(assets,"forest-bird");
+        creek=Sound.load(assets,"water-creek");waterfall=Sound.load(assets,"water-fall");
+        String[] names={"grass","mud","sand","wood","stone"};footsteps=new Sound[names.length];
+        for(int i=0;i<names.length;i++)footsteps[i]=Sound.load(assets,"step-"+names[i]);
     }
     static double fireGain(double x,double z){double d=MountainPlanet.distance(x,z,MountainCamp.FIRE_X,MountainCamp.FIRE_Z);double t=Math.max(0,1-d/24);return t*t*.65;}
-    void update(MountainWorld world){listener=new Listener(world);}
+    static int surface(MountainWorld world){
+        if(ExpeditionBiome.bridge(world.x,world.z)&&world.y>=ExpeditionBiome.bridgeFloor(world.x,world.z)-.1)return 3;
+        if(Math.hypot(world.x-ExpeditionBiome.RUIN_X,world.z-ExpeditionBiome.RUIN_Z)<8)return 4;
+        int material=ExpeditionBiome.material(world.x,world.z);
+        return material==3?2:material==4||material==5||material==1?1:0;
+    }
+    void update(MountainWorld world){
+        if(world.time<previousTime||world.distance<previousDistance){stride=(long)(world.distance/1.1);stepAt=Double.NEGATIVE_INFINITY;}
+        long next=(long)(world.distance/1.1);
+        if(next!=stride&&world.moving&&world.grounded&&!world.boat.active&&!world.swimming()&&!world.climbing&&!world.gliding&&!world.paused){stepAt=world.time;surface=surface(world);}
+        stride=next;previousTime=world.time;previousDistance=world.distance;listener=new Listener(world,stepAt,surface);
+    }
     short mix(double seconds,Listener state){
         if(state==null||!state.active)return 0;
         double call=((seconds-10)%23+23)%23;
-        double value=wind.loop(seconds)*.18+fire.loop(seconds)*state.fire+bird.once(call)*state.forest*.28;
+        double value=wind.loop(seconds)*.18+fire.loop(seconds)*state.fire+bird.once(call)*state.forest*.28
+                +creek.loop(seconds)*state.water+waterfall.loop(seconds)*state.fall;
+        if(Double.isFinite(state.stepAt))value+=footsteps[state.surface].once(seconds-state.stepAt)*.35;
         return (short)Math.max(Short.MIN_VALUE,Math.min(Short.MAX_VALUE,Math.round(value)));
     }
     void start(){

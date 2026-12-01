@@ -27,6 +27,7 @@ final class MountainRenderer implements AutoCloseable {
     }
     private final java.util.Map<PlanetTerrain.Tile,StaticDraw> terrain=new java.util.LinkedHashMap<>();
     private PlanetTerrain.Tile terrainAnchor;
+    private final java.util.Map<PlanetTerrain.Tile,int[]> waterLists=new java.util.LinkedHashMap<>();
     private final MountainWildlife wildlife=new MountainWildlife();
     int terrainSize(){return terrain.size();}
     int sceneSize(){return scene.size()+terrain.size();}
@@ -87,14 +88,22 @@ final class MountainRenderer implements AutoCloseable {
         landscape(world);
     }
     void reload(MountainWorld world){
-        for(StaticDraw draw:terrain.values())glDeleteLists(draw.id,1);terrain.clear();terrainAnchor=null;
+        for(StaticDraw draw:terrain.values())glDeleteLists(draw.id,1);terrain.clear();terrainAnchor=null;clearWater();
         for(StaticDraw draw:scene)glDeleteLists(draw.id,1);scene.clear();landscape(world);
     }
     BufferedImage render(MountainWorld w,MountainCamera camera){return render(w,camera,java.util.Collections.emptyList());}
     BufferedImage render(MountainWorld w,MountainCamera camera,java.util.List<MountainWorld> companions){
         camera.update(w);
         glBindFramebuffer(GL_FRAMEBUFFER,fbo);glViewport(0,0,WIDTH,HEIGHT);
-        glClearColor(.65f,.83f,.92f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        double elevation=DayNight.elevation(w.time,w.x,w.z);
+        double daylight=DayNight.daylight(elevation);
+        float[] sky=camera.globe?new float[]{.008f,.012f,.025f,1}:DayNight.sky(DayNight.elevation(w.time,w.x,w.z));
+        glClearColor(sky[0],sky[1],sky[2],1);glFogfv(GL_FOG_COLOR,sky);
+        glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        float ambient=(float)(camera.globe?.16:.13+.32*daylight);
+        glLightModelfv(GL_LIGHT_MODEL_AMBIENT,new float[]{ambient*.94f,ambient*.98f,ambient,1});
+        float solar=camera.globe?1:(float)PolarBiome.smooth((elevation+.04)/.12);
+        glLightfv(GL_LIGHT0,GL_DIFFUSE,new float[]{.62f*solar,.58f*solar,.51f*solar,1});
         glMatrixMode(GL_PROJECTION);glLoadIdentity();
         double top=.1*Math.tan(Math.toRadians(65)/2);glFrustum(-top*WIDTH/HEIGHT,top*WIDTH/HEIGHT,-top,top,.1,camera.farClip());
         glMatrixMode(GL_MODELVIEW);glLoadIdentity();
@@ -102,13 +111,16 @@ final class MountainRenderer implements AutoCloseable {
         lookAt(camera.eyeX-w.x,camera.eyeY,camera.eyeZ-w.z,0,camera.targetAltitude(w),0);
         if(camera.globe)glDisable(GL_FOG);else glEnable(GL_FOG);
         glMultMatrixd(MountainPlanet.frame(w.x,w.z).inverse());
-        glLightfv(GL_LIGHT0,GL_POSITION,new float[]{-30,65,20,0});
+        MountainPlanet.Vec sun=DayNight.sun(w.time);
+        glLightfv(GL_LIGHT0,GL_POSITION,new float[]{(float)sun.x,(float)sun.y,(float)sun.z,0});
         long begin=profile?stage():0;
         campLight(w);
         drawScene(w,camera);
+        drawWater(w,camera);
         drawWildlife(w);
         if(profile){glFinish();sceneMs=elapsed(begin);begin=stage();}
         glPushMatrix();surface(w.x,w.z);contactShadow(w);
+        if(w.boat.active)boat(w);
         art.profile=profile;art.character(w);glPopMatrix();
         if(profile){glFinish();characterMs=elapsed(begin);skinMs=art.skinMs;begin=stage();}
         if(MountainPlanet.distance(w.x,w.z,CampWorker.X,CampWorker.Z)<100){
@@ -127,7 +139,7 @@ final class MountainRenderer implements AutoCloseable {
         if(profile){glFinish();propsMs=elapsed(begin);begin=stage();}
         double handX=art.handX,handY=art.handY,handZ=art.handZ;
         for(MountainWorld other:companions)if(MountainPlanet.distance(w.x,w.z,other.x,other.z)<140){
-            glPushMatrix();surface(other.x,other.z);contactShadow(other);art.character(other);glPopMatrix();
+            glPushMatrix();surface(other.x,other.z);contactShadow(other);if(other.boat.active)boat(other);art.character(other);glPopMatrix();
         }
         art.handX=handX;art.handY=handY;art.handZ=handZ;
         glReadPixels(0,0,WIDTH,HEIGHT,GL_BGRA,GL_UNSIGNED_INT_8_8_8_8_REV,pixels);
@@ -138,6 +150,24 @@ final class MountainRenderer implements AutoCloseable {
         for(int row=0;row<HEIGHT;row++){packed.position((HEIGHT-1-row)*WIDTH);packed.get(dest,row*WIDTH,WIDTH);}
         if(profile)copyMs=elapsed(begin);
         return image;
+    }
+    private static void boat(MountainWorld w){
+        glPushMatrix();glTranslated(w.x,MountainBoat.DECK-.12,w.z);glRotated(Math.toDegrees(w.visualFacing),0,1,0);
+        glDisable(GL_TEXTURE_2D);
+        // A five-sided wooden hull, pointed bow, plank deck and low gunwales.
+        double[][] rim={{-.72,-1.35},{.72,-1.35},{.85,.65},{0,1.75},{-.85,.65}};
+        for(int i=0;i<rim.length;i++){
+            double[] a=rim[i],b=rim[(i+1)%rim.length];
+            tri(a[0],.2,a[1],b[0],.2,b[1],b[0]*.65,-.38,b[1]*.85,0x87512f);
+            tri(a[0],.2,a[1],b[0]*.65,-.38,b[1]*.85,a[0]*.65,-.38,a[1]*.85,0x87512f);
+            tri(0,.12,0,b[0],.12,b[1],a[0],.12,a[1],0xc79b60);
+        }
+        for(int side:new int[]{-1,1})box(side*.72,.22,-.35,.065,.10,.98,0x65402b);
+        box(0,.22,-1.28,.72,.10,.065,0x65402b);
+        // Rear tiller and a forward locker keep the traveller's standing area open.
+        box(0,.38,-.85,.045,.22,.045,0x60412c);box(0,.58,-.65,.045,.045,.25,0x60412c);
+        box(0,.23,.85,.35,.12,.32,0xa47443);
+        glPopMatrix();
     }
     private static void puzzleObjects(MountainWorld w){
         MountainPuzzle p=w.puzzle;
@@ -191,7 +221,7 @@ final class MountainRenderer implements AutoCloseable {
             }
         }else{cylinder(c.x,floor,c.z,.65,.25,.45,0x879d9b,6);box(c.x+.5,floor+.23,c.z+.3,.25,.2,.25,0x879d9b);}
         glPopMatrix();}
-        if(w.grounded&&!w.swimming()&&w.swimBlend<.1&&!w.climbing&&!w.gliding&&!w.puzzle.pushing&&c.health>0){
+        if(!w.boat.active&&w.grounded&&!w.swimming()&&w.swimBlend<.1&&!w.climbing&&!w.gliding&&!w.puzzle.pushing&&c.health>0){
             glPushMatrix();surface(w.x,w.z);glTranslated(w.x,w.y,w.z);glRotated(Math.toDegrees(w.visualFacing),0,1,0);
             double slash=c.attackTime<0?0:Math.sin(Math.min(1,c.attackTime/.5)*Math.PI);
             glTranslated(art.handX,art.handY,art.handZ);glRotated(-35+slash*140,0,1,0);glRotated(65-slash*55,1,0,0);
@@ -199,11 +229,10 @@ final class MountainRenderer implements AutoCloseable {
             glPopMatrix();
         }
     }
-    private static void traversalObjects(MountainWorld w){
+    private void traversalObjects(MountainWorld w){
         double y=MountainWorld.ground(MountainJourney.CACHE_X,MountainJourney.CACHE_Z);
         glPushMatrix();surface(MountainJourney.CACHE_X,MountainJourney.CACHE_Z);
-        box(MountainJourney.CACHE_X,y+.35,MountainJourney.CACHE_Z,.65,.35,.45,0x82704a);
-        box(MountainJourney.CACHE_X,y+(w.journey.treasure?.98:.75),MountainJourney.CACHE_Z,.7,.10,.48,w.journey.treasure?0x738f80:0xe6c56b);
+        art.chest(MountainJourney.CACHE_X,y,MountainJourney.CACHE_Z,w.journey.treasure);
         glPopMatrix();
         if(w.gliding){
             glPushMatrix();surface(w.x,w.z);glTranslated(w.x,w.y,w.z);glRotated(Math.toDegrees(w.visualFacing),0,1,0);
@@ -236,24 +265,67 @@ final class MountainRenderer implements AutoCloseable {
         MountainPlanet.Vec n=PlanetTerrain.direction(anchor.face,anchor.u()+anchor.size()/2,anchor.v()+anchor.size()/2);
         java.util.Set<PlanetTerrain.Tile> wanted=PlanetTerrain.select(MountainPlanet.longitude(n),MountainPlanet.latitude(n));
         java.util.Iterator<java.util.Map.Entry<PlanetTerrain.Tile,StaticDraw>> it=terrain.entrySet().iterator();
-        while(it.hasNext()){java.util.Map.Entry<PlanetTerrain.Tile,StaticDraw> e=it.next();if(!wanted.contains(e.getKey())){glDeleteLists(e.getValue().id,1);it.remove();}}
+        while(it.hasNext()){java.util.Map.Entry<PlanetTerrain.Tile,StaticDraw> e=it.next();if(!wanted.contains(e.getKey())){glDeleteLists(e.getValue().id,1);int[] water=waterLists.remove(e.getKey());if(water!=null)for(int id:water)glDeleteLists(id,1);it.remove();}}
         for(PlanetTerrain.Tile tile:wanted)if(!terrain.containsKey(tile)){
             int id=glGenLists(1);if(id==0)throw new IllegalStateException("Cannot allocate planet patch");
             MountainPlanet.Vec center=tile.center();
             glNewList(id,GL_COMPILE);double radius=planetPatch(tile,center);
             if(tile.level==PlanetTerrain.DEPTH)for(PlanetTerrain.Prop prop:w.terrain.props(tile)){
                 glPushMatrix();surface(prop.x,prop.z);
-                boolean stone=prop.model.equals("rock")||prop.model.equals("roundrock");
-                double base=prop.model.equals("lilypad")?MountainPlanet.WATER+.02:MountainWorld.ground(prop.x,prop.z);
+                boolean stone=prop.model.equals("rock")||prop.model.equals("roundrock")||prop.model.equals("coast-rock");
+                double base=ExpeditionBiome.propBase(prop.model,prop.x,prop.z,prop.height);
                 PlantedMesh plant=art.plant(prop.model,prop.x,base,prop.z,prop.height,prop.angle,stone?prop.r:0);
                 if(plant==null)art.model(prop.model,prop.x,base,prop.z,prop.height,prop.angle,stone?prop.r:0);else art.planted(prop.model,plant);
                 radius=Math.max(radius,MountainPlanet.position(prop.x,base+prop.height/2,prop.z).sub(center).length()+(plant==null?art.radius(prop.model,prop.height,stone?prop.r:0):plant.radius));
                 glPopMatrix();
             }
             glEndList();terrain.put(tile,new StaticDraw(id,center.x,center.y,center.z,radius+.1));
+            if(tile.level==PlanetTerrain.DEPTH)cacheWater(tile);
         }
         wildlife.update(wanted,anchor);
         terrainAnchor=anchor;
+    }
+    private void clearWater(){for(int[] ids:waterLists.values())for(int id:ids)glDeleteLists(id,1);waterLists.clear();}
+    private void cacheWater(PlanetTerrain.Tile tile){
+        int count=PlanetTerrain.SEGMENTS;double step=tile.size()/count;boolean wet=false;
+        MountainPlanet.Vec[][] points=new MountainPlanet.Vec[count+1][count+1];
+        for(int z=0;z<=count;z++)for(int x=0;x<=count;x++){
+            points[z][x]=PlanetTerrain.vertex(tile.face,tile.u()+x*step,tile.v()+z*step);
+            wet|=points[z][x].length()<MountainPlanet.RADIUS+MountainPlanet.WATER;
+        }
+        if(!wet)return;
+        int[] ids={glGenLists(1),glGenLists(1)};waterLists.put(tile,ids);
+        for(int layer=0;layer<2;layer++){
+            if(ids[layer]==0)throw new IllegalStateException("Cannot cache water detail");
+            glNewList(ids[layer],GL_COMPILE);glBegin(GL_TRIANGLES);
+            for(int z=0;z<count;z++)for(int x=0;x<count;x++){
+                waterTriangle(points[z][x],points[z][x+1],points[z+1][x],layer+1);
+                waterTriangle(points[z+1][x+1],points[z+1][x],points[z][x+1],layer+1);
+            }
+            glEnd();glEndList();
+        }
+    }
+    private void drawWater(MountainWorld w,MountainCamera camera){
+        if(!camera.globe){
+            glEnable(GL_LIGHTING);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(false);
+            for(int layer=0;layer<2;layer++){
+                art.bindTexture(layer==0?"water-normal":"water-foam");
+                glMatrixMode(GL_TEXTURE);glPushMatrix();glTranslated(w.time*(layer==0?.035:.012),w.time*(layer==0?.018:-.008),0);glMatrixMode(GL_MODELVIEW);
+                for(java.util.Map.Entry<PlanetTerrain.Tile,int[]> entry:waterLists.entrySet()){
+                    StaticDraw bounds=terrain.get(entry.getKey());
+                    if(bounds!=null&&(!culling||frustum.visible(bounds.x,bounds.y,bounds.z,bounds.radius)))glCallList(entry.getValue()[layer]);
+                }
+                glMatrixMode(GL_TEXTURE);glPopMatrix();glMatrixMode(GL_MODELVIEW);
+            }
+            glDepthMask(true);glDisable(GL_BLEND);glDisable(GL_TEXTURE_2D);glEnable(GL_LIGHTING);
+        }
+        if(MountainPlanet.distance(w.x,w.z,ExpeditionBiome.FALL_X,ExpeditionBiome.FALL_Z)<130){
+            glPushMatrix();surface(ExpeditionBiome.FALL_X,ExpeditionBiome.FALL_Z);glEnable(GL_LIGHTING);
+            glMatrixMode(GL_TEXTURE);glPushMatrix();glTranslated(0,w.time*.35,0);glMatrixMode(GL_MODELVIEW);
+            art.model("waterfall",ExpeditionBiome.FALL_X,MountainPlanet.WATER+.02,ExpeditionBiome.FALL_Z,ExpeditionBiome.FALL_HEIGHT,0,0);
+            glMatrixMode(GL_TEXTURE);glPopMatrix();glMatrixMode(GL_MODELVIEW);glEnable(GL_LIGHTING);glPopMatrix();
+        }
+        glColor3f(1,1,1);
     }
     private void drawWildlife(MountainWorld w){
         for(MountainWildlife.Spawn spawn:wildlife.active()){
@@ -261,7 +333,7 @@ final class MountainRenderer implements AutoCloseable {
             MountainPlanet.Vec p=MountainPlanet.position(s.x,s.y,s.z);
             if(culling&&!frustum.visible(p.x,p.y,p.z,2))continue;
             glPushMatrix();surface(s.x,s.z);glTranslated(s.x,s.y,s.z);glRotated(Math.toDegrees(s.heading),0,1,0);
-            art.flying(spawn.bird,s.flap);glPopMatrix();
+            if(spawn.bird&&ExpeditionBiome.tropical(s.x,s.z)&&MountainWorld.ground(s.x,s.z)<MountainPlanet.WATER+4)art.coastBird(s.flap);else art.flying(spawn.bird,s.flap);glPopMatrix();
         }
     }
     private double planetPatch(PlanetTerrain.Tile tile,MountainPlanet.Vec center){
@@ -274,18 +346,36 @@ final class MountainRenderer implements AutoCloseable {
             radius=Math.max(radius,p.unit().mul(MountainPlanet.RADIUS+MountainPlanet.WATER).sub(center).length()+.1);
         }
         // The same finest-grid vertices feed collision. Coarser patches use subsets; skirts hide LOD edge cracks.
-        for(int material=0;material<2;material++){
-            art.groundTexture(material==1);glColor3f(1,1,1);glBegin(GL_TRIANGLES);
+        int[][] materials=new int[count][count];
+        for(int z=0;z<count;z++)for(int x=0;x<count;x++){
+            MountainPlanet.Vec n=PlanetTerrain.direction(tile.face,tile.u()+(x+.5)*step,tile.v()+(z+.5)*step);
+            int material=ExpeditionBiome.material(MountainPlanet.longitude(n),MountainPlanet.latitude(n));
+            materials[z][x]=material>2?2:material;
+        }
+        for(int material=0;material<3;material++){
+            art.groundTexture(material);glColor3f(1,1,1);glBegin(GL_TRIANGLES);
             for(int z=0;z<count;z++)for(int x=0;x<count;x++){
                 MountainPlanet.Vec n=PlanetTerrain.direction(tile.face,tile.u()+(x+.5)*step,tile.v()+(z+.5)*step);
                 double px=MountainPlanet.longitude(n),pz=MountainPlanet.latitude(n);
-                boolean path=MountainVillage.path(px,pz)||Math.abs(px)<50&&Math.abs(pz)<50&&(Math.abs(px-MountainWorld.pathX(pz))<1.8||(pz>-11&&pz<-3&&Math.abs(px-(-7*(-3-pz)/8))<1.3));
-                if(path!=(material==1))continue;
+                boolean path=material==1;
+                if(materials[z][x]!=material)continue;
                 planetTriangle(points[z][x],points[z][x+1],points[z+1][x],path);
                 planetTriangle(points[z+1][x+1],points[z+1][x],points[z][x+1],path);
             }
             glEnd();
         }
+        // Shore materials feather per vertex instead of switching on whole grid triangles.
+        glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(false);
+        glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(-1,-1);
+        for(int material=3;material<6;material++){
+            art.groundTexture(material);glBegin(GL_TRIANGLES);
+            for(int z=0;z<count;z++)for(int x=0;x<count;x++){
+                shoreTriangle(points[z][x],points[z][x+1],points[z+1][x],material);
+                shoreTriangle(points[z+1][x+1],points[z+1][x],points[z][x+1],material);
+            }
+            glEnd();
+        }
+        glDisable(GL_POLYGON_OFFSET_FILL);glDepthMask(true);glDisable(GL_BLEND);
         // Blend soil/snow per vertex over the grass, rather than producing square habitat edges.
         art.groundTexture(true);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(false);glEnable(GL_POLYGON_OFFSET_FILL);glPolygonOffset(-1,-1);glBegin(GL_TRIANGLES);
@@ -293,7 +383,14 @@ final class MountainRenderer implements AutoCloseable {
             planetTriangle(points[z][x],points[z][x+1],points[z+1][x],false,true);
             planetTriangle(points[z+1][x+1],points[z+1][x],points[z][x+1],false,true);
         }
-        glEnd();glDisable(GL_POLYGON_OFFSET_FILL);glDepthMask(true);glDisable(GL_BLEND);
+        glEnd();
+        // Snow needs its own neutral surface: tinting the dirt texture leaves brown ice.
+        glDisable(GL_TEXTURE_2D);glEnable(GL_LIGHTING);glPolygonOffset(-2,-2);glBegin(GL_TRIANGLES);
+        for(int z=0;z<count;z++)for(int x=0;x<count;x++){
+            polarTriangle(points[z][x],points[z][x+1],points[z+1][x]);
+            polarTriangle(points[z+1][x+1],points[z+1][x],points[z][x+1]);
+        }
+        glEnd();glEnable(GL_LIGHTING);glDisable(GL_POLYGON_OFFSET_FILL);glDepthMask(true);glDisable(GL_BLEND);
         art.groundTexture(false);glBegin(GL_TRIANGLES);
         for(int side=0;side<4;side++)for(int i=0;i<count;i++){
             MountainPlanet.Vec a=side==0?points[0][i]:side==1?points[count][i]:side==2?points[i][0]:points[i][count];
@@ -302,9 +399,9 @@ final class MountainRenderer implements AutoCloseable {
             planetTriangle(a,b,c,false);planetTriangle(b,d,c,false);
         }
         glEnd();glDisable(GL_TEXTURE_2D);
-        // Opaque stylized water writes depth, so lake bottoms and submerged bodies stay hidden.
+        // Opaque lit water writes depth and follows solar illumination, including at night.
         // Clip every surface triangle to its shoreline rather than covering dry land with a sphere.
-        glDisable(GL_LIGHTING);glBegin(GL_TRIANGLES);
+        glEnable(GL_LIGHTING);glBegin(GL_TRIANGLES);
         for(int z=0;z<count;z++)for(int x=0;x<count;x++){
             waterTriangle(points[z][x],points[z][x+1],points[z+1][x]);
             waterTriangle(points[z+1][x+1],points[z+1][x],points[z][x+1]);
@@ -328,18 +425,39 @@ final class MountainRenderer implements AutoCloseable {
             MountainPlanet.Vec center=MountainPlanet.position(cx,MountainWorld.ground(cx,cz),cz);
             double radius=0;
             java.util.List<PlantedMesh> plants=new java.util.ArrayList<>();
+            java.util.List<String> species=new java.util.ArrayList<>();
             for(double[] s:spots){
                 double ground=MountainWorld.ground(s[0],s[1]);
-                PlantedMesh plant=art.plant("grass",s[0],ground,s[1],s[2],s[3],0);plants.add(plant);
+                String name=random.nextDouble()<.55?"meadow-tuft":random.nextDouble()<.3?"meadow-tall":"grass";species.add(name);
+                PlantedMesh plant=art.plant(name,s[0],ground,s[1],s[2],s[3],0);plants.add(plant);
                 radius=Math.max(radius,MountainPlanet.position(s[0],ground+s[2]/2,s[1]).sub(center).length()+plant.radius);
             }
             scene.add(new StaticDraw(id,center.x,center.y,center.z,radius+.1));
             glNewList(id,GL_COMPILE);
             for(int i=0;i<spots.size();i++){
-                double[] s=spots.get(i);glPushMatrix();surface(s[0],s[1]);art.planted("grass",plants.get(i));glPopMatrix();
+                double[] s=spots.get(i);glPushMatrix();surface(s[0],s[1]);art.planted(species.get(i),plants.get(i));glPopMatrix();
             }
             glEndList();
         }
+    }
+    private static void shoreTriangle(MountainPlanet.Vec a,MountainPlanet.Vec b,MountainPlanet.Vec c,int material){
+        double aa=shoreAlpha(a,material),ab=shoreAlpha(b,material),ac=shoreAlpha(c,material);
+        if(Math.max(aa,Math.max(ab,ac))<=0)return;
+        MountainPlanet.Vec normal=b.sub(a).cross(c.sub(a));if(normal.dot(a)<0)normal=normal.mul(-1);
+        glNormal3d(normal.x,normal.y,normal.z);shoreVertex(a,aa);shoreVertex(b,ab);shoreVertex(c,ac);
+    }
+    private static double shoreAlpha(MountainPlanet.Vec p,int material){
+        MountainPlanet.Vec n=p.unit();double x=MountainPlanet.longitude(n),z=MountainPlanet.latitude(n),h=p.length()-MountainPlanet.RADIUS;
+        double exterior=smooth((Math.hypot(x,z)-65)/35);
+        exterior=Math.max(exterior,smooth((34-Math.hypot(x-ExpeditionBiome.BRIDGE_X,z-ExpeditionBiome.BRIDGE_Z))/10));
+        double alpha=material==3?smooth((MountainPlanet.WATER+4.5-h)/2.5):material==4?smooth((MountainPlanet.WATER+.9-h)/1.0)
+                :.55*smooth((MountainPlanet.WATER+5-h)/2)*smooth((h-MountainPlanet.WATER-1.7)/1.2)*smooth((MountainPlanet.moisture(n)-.45)/.25);
+        if(GrassGround.path(x,z))alpha=0;
+        return alpha*exterior*(1-PolarBiome.coverage(n));
+    }
+    private static void shoreVertex(MountainPlanet.Vec p,double alpha){
+        glColor4d(1,1,1,alpha);
+        glTexCoord2d((p.x+p.y*.37)/5,(p.z+p.y*.23)/5);glVertex3d(p.x,p.y,p.z);
     }
     private static void planetTriangle(MountainPlanet.Vec a,MountainPlanet.Vec b,MountainPlanet.Vec c,boolean path){
         planetTriangle(a,b,c,path,false);
@@ -363,13 +481,27 @@ final class MountainRenderer implements AutoCloseable {
         if(overlay){
             double rock=smooth((h-24)/12),snow=smooth((Math.abs(n.z)-.76)/.13);
             int soil=mix(mix(0xe7d5ad,0xbcb8ab,rock),0xf0eee1,snow);
-            glColor4d((soil>>16&255)/255.,(soil>>8&255)/255.,(soil&255)/255.,exterior*Math.max(1-smooth((h-MountainPlanet.WATER)/3),Math.max(rock,snow)));
+            soil=mix(soil,n.z>0?0xd9edf3:0xf3f7fc,PolarBiome.coverage(n));
+            glColor4d((soil>>16&255)/255.,(soil>>8&255)/255.,(soil&255)/255.,exterior*Math.max(rock,snow));
         }else{
             int grass=mix(0xb4c3a0,0xf2edc7,GrassGround.variation(n));
             color(path?0xffffff:mix(grass,tint,exterior));
         }
         // Continuous world-direction texturing; no resource allocation per rendered frame.
         glTexCoord2d((p.x+p.y*.37)/5,(p.z+p.y*.23)/5);glVertex3d(p.x,p.y,p.z);
+    }
+    private static void polarTriangle(MountainPlanet.Vec a,MountainPlanet.Vec b,MountainPlanet.Vec c){
+        if(PolarBiome.coverage(a.unit())+PolarBiome.coverage(b.unit())+PolarBiome.coverage(c.unit())==0)return;
+        MountainPlanet.Vec normal=b.sub(a).cross(c.sub(a));if(normal.dot(a)<0)normal=normal.mul(-1);
+        glNormal3d(normal.x,normal.y,normal.z);polarVertex(a);polarVertex(b);polarVertex(c);
+    }
+    private static void polarVertex(MountainPlanet.Vec p){
+        MountainPlanet.Vec n=p.unit();
+        double grain=.91+.025*Math.sin(p.x*2.7)*Math.cos(p.z*3.1+p.y)
+                +.05*Math.sin(n.x*19+n.y*13);
+        int tint=n.z>0?0xd9edf3:0xf3f7fc;
+        glColor4d((tint>>16&255)/255.*grain,(tint>>8&255)/255.*grain,(tint&255)/255.*grain,PolarBiome.coverage(n));
+        glVertex3d(p.x,p.y,p.z);
     }
     private static double smooth(double t){t=MountainCamera.clamp(t,0,1);return t*t*(3-2*t);}
     private static int mix(int a,int b,double t){
@@ -380,7 +512,8 @@ final class MountainRenderer implements AutoCloseable {
         final MountainPlanet.Vec point;final double depth;
         WaterPoint(MountainPlanet.Vec p,double d){point=p.unit().mul(MountainPlanet.RADIUS+MountainPlanet.WATER);depth=d;}
     }
-    private static void waterTriangle(MountainPlanet.Vec a,MountainPlanet.Vec b,MountainPlanet.Vec c){
+    private static void waterTriangle(MountainPlanet.Vec a,MountainPlanet.Vec b,MountainPlanet.Vec c){waterTriangle(a,b,c,0);}
+    private static void waterTriangle(MountainPlanet.Vec a,MountainPlanet.Vec b,MountainPlanet.Vec c,int detail){
         double level=MountainPlanet.RADIUS+MountainPlanet.WATER;
         double ah=a.length(),bh=b.length(),ch=c.length();
         if(ah>=level&&bh>=level&&ch>=level)return;
@@ -394,12 +527,19 @@ final class MountainRenderer implements AutoCloseable {
             if(nh<level)polygon[count++]=new WaterPoint(next,level-nh);
             previous=next;ph=nh;
         }
-        for(int i=1;i<count-1;i++){waterVertex(polygon[0]);waterVertex(polygon[i]);waterVertex(polygon[i+1]);}
+        for(int i=1;i<count-1;i++){waterVertex(polygon[0],detail);waterVertex(polygon[i],detail);waterVertex(polygon[i+1],detail);}
     }
-    private static void waterVertex(WaterPoint v){
-        double depth=smooth(v.depth/12),variation=.025*Math.sin(v.point.x*.16+v.point.z*.11);
-        color(mix(0x8ddbc9,0x247fba,MountainCamera.clamp(depth+variation,0,1)));
-        glVertex3d(v.point.x,v.point.y,v.point.z);
+    private static void waterVertex(WaterPoint v,int detail){
+        MountainPlanet.Vec normal=v.point.unit();glNormal3d(normal.x,normal.y,normal.z);
+        double depth=smooth(v.depth/12),deep=smooth((v.depth-12)/35),variation=.025*Math.sin(v.point.x*.16+v.point.z*.11);
+        color(mix(mix(0x8ddbc9,0x247fba,MountainCamera.clamp(depth+variation,0,1)),0x123d75,deep));
+        if(detail>0){
+            double alpha=detail==1?.12:.45*(1-smooth(v.depth/1.2));
+            glColor4d(detail==1?.63:1,detail==1?.88:1,1,alpha);
+            glTexCoord2d((v.point.x+v.point.y*.37)/5,(v.point.z+v.point.y*.23)/5);
+        }
+        MountainPlanet.Vec p=detail==0?v.point:v.point.unit().mul(v.point.length()+.035);
+        glVertex3d(p.x,p.y,p.z);
     }
     private static void campLight(MountainWorld w){
         if(MountainPlanet.distance(w.x,w.z,MountainCamp.FIRE_X,MountainCamp.FIRE_Z)>30){glDisable(GL_LIGHT1);return;}
@@ -490,6 +630,21 @@ final class MountainRenderer implements AutoCloseable {
         cache(-3,MountainWorld.ground(-3,14),14,3,()->{
             for(int i=0;i<8;i++){double a=i*Math.PI/4,x=-3+Math.cos(a),z=14+Math.sin(a);cylinder(x,MountainWorld.ground(x,z),z,.26,.25,.2,0xaba797,6);}
         });
+        double archBase=MountainWorld.ground(ExpeditionBiome.RUIN_X+2,ExpeditionBiome.RUIN_Z)+1.7;
+        cacheModel("ruin-arch",ExpeditionBiome.RUIN_X+2,archBase,ExpeditionBiome.RUIN_Z,2.8,0,0);
+        for(double offset:new double[]{-2.2,2,6.2}){
+            double x=ExpeditionBiome.RUIN_X+offset,baseY=MountainWorld.ground(x,ExpeditionBiome.RUIN_Z)-.05;
+            cacheModel("ruin-column",x,baseY,ExpeditionBiome.RUIN_Z,archBase+1.3-baseY,0,.45);
+        }
+        cacheModel("ruin-shrine",ExpeditionBiome.RUIN_X+6,MountainWorld.ground(ExpeditionBiome.RUIN_X+6,ExpeditionBiome.RUIN_Z-6),ExpeditionBiome.RUIN_Z-6,2.3,-25,0);
+        cacheModel("wood-bridge",ExpeditionBiome.BRIDGE_X,ExpeditionBiome.BRIDGE_BASE,ExpeditionBiome.BRIDGE_Z,ExpeditionBiome.BRIDGE_HEIGHT,0,0);
+        cacheModel("coast-rock",ExpeditionBiome.FALL_X-1.8,MountainWorld.ground(ExpeditionBiome.FALL_X-1.8,ExpeditionBiome.FALL_Z-2.4),ExpeditionBiome.FALL_Z-2.4,5.7,30,3.2);
+        for(PlanetTerrain.Prop p:w.lakeProps)cacheModel(p.model,p.x,ExpeditionBiome.propBase(p.model,p.x,p.z,p.height),p.z,p.height,p.angle,p.model.equals("coast-rock")?p.r:0);
+        for(int i=0;i<32;i++){
+            double x=-42+(i*13%84),z=-36+(i*23%72);
+            if(!GrassGround.accepts(w,x,z)||MountainVillage.clearing(x,z))continue;
+            cacheModel(i%4==0?"meadow-bush":"meadow-bloom",x,MountainWorld.ground(x,z),z,i%4==0?.65:.16,i*43,0);
+        }
         meadowGrass(w);
         for(int i=0;i<95;i++){
             double x=-44+i*19%88,z=-42+i*31%84;
@@ -524,7 +679,7 @@ final class MountainRenderer implements AutoCloseable {
     @Override public void close(){
         if(window!=0){
             glfwMakeContextCurrent(window);
-            for(StaticDraw draw:terrain.values())glDeleteLists(draw.id,1);terrain.clear();terrainAnchor=null;
+            for(StaticDraw draw:terrain.values())glDeleteLists(draw.id,1);terrain.clear();terrainAnchor=null;clearWater();
             for(StaticDraw draw:scene)glDeleteLists(draw.id,1);scene.clear();if(art!=null)art.close();if(depth!=0)glDeleteRenderbuffers(depth);if(color!=0)glDeleteTextures(color);if(fbo!=0)glDeleteFramebuffers(fbo);
             GL.setCapabilities(null);glfwDestroyWindow(window);window=0;
         }

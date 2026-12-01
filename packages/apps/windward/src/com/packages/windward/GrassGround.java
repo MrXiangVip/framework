@@ -32,7 +32,7 @@ final class GrassGround {
     }
     static boolean accepts(MountainWorld w,double x,double z){
         if(x>16&&x<28&&z>-33&&z<-15)return false;
-        if(path(x,z)||MountainTraversal.inside(x,z,.6)||Math.hypot(x-MountainVillage.MILL_X,z-MountainVillage.MILL_Z)<2.9)return false;
+        if(path(x,z)||ExpeditionBiome.clearing(x,z)||MountainTraversal.inside(x,z,.6)||Math.hypot(x-MountainVillage.MILL_X,z-MountainVillage.MILL_Z)<2.9)return false;
         if(MountainWorld.ground(x,z)<MountainPlanet.WATER+.45)return false;
         for(MountainWorld.Obstacle o:w.props)if(Math.hypot(x-o.x,z-o.z)<o.r+.4)return false;
         for(MountainWorld.Obstacle o:w.rocks)if(Math.hypot(x-o.x,z-o.z)<o.r+.4)return false;

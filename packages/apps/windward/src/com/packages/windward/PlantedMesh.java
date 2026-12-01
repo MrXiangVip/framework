@@ -7,9 +7,9 @@ import java.util.List;
 final class PlantedMesh {
     final List<float[]> parts=new ArrayList<>();
     double radius;
-    static boolean tree(String name){return name.equals("tree")||name.equals("birch")||name.equals("pine")||name.equals("fruit");}
+    static boolean tree(String name){return name.equals("tree")||name.equals("birch")||name.equals("pine")||name.equals("fruit")||name.startsWith("palm-")||name.equals("coast-fern");}
     static boolean supports(String name){
-        return tree(name)||name.equals("grass")||name.equals("flowers")||name.equals("fern")||name.equals("mushrooms");
+        return tree(name)||name.equals("grass")||name.equals("flowers")||name.equals("fern")||name.equals("mushrooms")||name.startsWith("meadow-");
     }
     PlantedMesh(MountainAssets.Model model,double x,double base,double z,double height,double angle,double horizontalRadius){
         this(model,x,base,z,height,angle,horizontalRadius,false);

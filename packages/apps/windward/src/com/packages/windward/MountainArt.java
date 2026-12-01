@@ -44,16 +44,17 @@ final class MountainArt implements AutoCloseable {
         }
         MountainAssets.Model mill=models.get("village-mill");
         millBody=millList(mill,false);millBlades=millList(mill,true);
-        texture("ground-grass");texture("ground-dirt");texture("butterfly");texture("bird-wings");
+        for(String name:new String[]{"ground-grass","ground-dirt","butterfly","bird-wings","meadow-ground","meadow-mud","sand-dry","sand-wet","water-normal","water-foam"})texture(name);
         worker=new CampWorker(assets);texture("worker");
         for(TravellerRig.Mesh mesh:worker.rig.meshes){skinBuffers.put(mesh,new SkinBuffer(mesh));carrierIndices.put(mesh,CampWorker.carrierIndices(worker.rig,mesh));}
         carrierWalk=new CampWorker(assets,worker.rig,"models/worker-carry.fbx");
         carrierIdle=new CampWorker(assets,worker.rig,"models/worker-carry-idle.fbx");
         traveller=TravellerRig.load(assets);
         for(TravellerRig.Mesh mesh:traveller.meshes){texture(characterTexture(mesh.material));skinBuffers.put(mesh,new SkinBuffer(mesh));}
-        System.out.println("Windward: loaded "+models.size()+" Meadow models ("+modelTriangles+" triangles), Fantasy "+traveller.meshes.size()+" meshes / "+traveller.boneCount+" bone bindings");
+        System.out.println("Windward: loaded "+models.size()+" landscape models ("+modelTriangles+" triangles), Fantasy "+traveller.meshes.size()+" meshes / "+traveller.boneCount+" bone bindings");
     }
     private static String forestTexture(String name,MountainAssets.Part part){
+        if(ExpeditionAssets.owns(name))return ExpeditionAssets.texture(name,part);
         if(name.equals("fruit")&&part.leaves)return "birch-leaves";
         if(name.startsWith("camp-"))return name;
         if(name.equals("pine")||name.equals("fern")||name.equals("lilypad"))return "generic-palette";
@@ -73,6 +74,15 @@ final class MountainArt implements AutoCloseable {
         Integer existing=textures.get(name);if(existing!=null)return existing;
         BufferedImage image;try(InputStream input=assets.resource("textures/"+name+".png")){image=ImageIO.read(input);}
         if(image==null)throw new IOException("Invalid texture: "+name);
+        if(name.equals("water-normal")){
+            // Convert a supplied normal map into subtle fixed-function wave highlights.
+            BufferedImage detail=new BufferedImage(image.getWidth(),image.getHeight(),BufferedImage.TYPE_INT_RGB);
+            for(int y=0;y<image.getHeight();y++)for(int x=0;x<image.getWidth();x++){
+                int rgb=image.getRGB(x,y),v=(int)MountainCamera.clamp(172+((rgb>>16&255)-128)*.9+((rgb>>8&255)-128)*.6,90,255);
+                detail.setRGB(x,y,v<<16|v<<8|v);
+            }
+            image=detail;
+        }
         if(name.equals("ground-grass"))image=GrassGround.detail(image);
         // Bound GPU memory for the original 4K character maps; full-size sources stay in APK.
         if(Math.max(image.getWidth(),image.getHeight())>1024){
@@ -88,6 +98,11 @@ final class MountainArt implements AutoCloseable {
         return id;
     }
     void groundTexture(boolean path){glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,textures.get(path?"ground-dirt":"ground-grass"));glColor3f(1,1,1);}
+    void groundTexture(int material){
+        String[] names={"ground-grass","ground-dirt","meadow-ground","sand-dry","sand-wet","meadow-mud"};
+        bindTexture(names[material]);glColor3f(1,1,1);
+    }
+    void bindTexture(String name){glEnable(GL_TEXTURE_2D);glBindTexture(GL_TEXTURE_2D,textures.get(name));}
     PlantedMesh plant(String name,double x,double y,double z,double height,double angle,double radius){
         return PlantedMesh.supports(name)?new PlantedMesh(models.get(name),x,y,z,height,angle,radius,PlantedMesh.tree(name)):null;
     }
@@ -97,7 +112,7 @@ final class MountainArt implements AutoCloseable {
         for(int p=0;p<mesh.parts.size();p++){
             glBindTexture(GL_TEXTURE_2D,textures.get(forestTexture(name,model.parts.get(p))));glBegin(GL_TRIANGLES);
             float[] v=mesh.parts.get(p);
-            for(int i=0;i<v.length;i+=8){if(name.equals("grass"))glNormal3f(0,1,0);else glNormal3f(v[i+3],v[i+4],v[i+5]);glTexCoord2f(v[i+6],v[i+7]);glVertex3f(v[i],v[i+1],v[i+2]);}
+            for(int i=0;i<v.length;i+=8){if(name.equals("grass")||name.startsWith("meadow-"))glNormal3f(0,1,0);else glNormal3f(v[i+3],v[i+4],v[i+5]);glTexCoord2f(v[i+6],v[i+7]);glVertex3f(v[i],v[i+1],v[i+2]);}
             glEnd();
         }
         glDisable(GL_ALPHA_TEST);glDisable(GL_TEXTURE_2D);
@@ -135,6 +150,27 @@ final class MountainArt implements AutoCloseable {
         glVertex3d(0,.03,-body);glVertex3d(-width,0,body/2);glVertex3d(width,0,body/2);
         glVertex3d(0,-.03,-body);glVertex3d(width,0,body/2);glVertex3d(-width,0,body/2);
         glEnd();glEnable(GL_LIGHTING);glColor3f(1,1,1);
+    }
+    void coastBird(double flap){
+        MountainAssets.Model model=models.get("coast-bird");double scale=1.5/(model.maxX-model.minX);
+        glDisable(GL_TEXTURE_2D);glDisable(GL_LIGHTING);glColor3d(.91,.92,.87);glBegin(GL_TRIANGLES);
+        for(MountainAssets.Part part:model.parts){float[] v=part.vertices;
+            for(int i=0;i<v.length;i+=8){double x=v[i]*scale,wing=Math.abs(x)/.75;
+                glVertex3d(x,Math.sin(flap)*.42*wing,v[i+2]*scale);
+            }
+        }
+        glEnd();glEnable(GL_LIGHTING);glColor3f(1,1,1);
+    }
+    void chest(double x,double y,double z,boolean open){
+        MountainAssets.Model model=models.get("cache-chest");double scale=.8/model.height();
+        glPushMatrix();glTranslated(x,y,z);glScaled(scale,scale,scale);glTranslated(-(model.minX+model.maxX)/2,-model.minY,-(model.minZ+model.maxZ)/2);
+        bindTexture("cache-chest");glColor3f(1,1,1);
+        for(MountainAssets.Part part:model.parts){glPushMatrix();
+            if(open&&part.name.contains("Lid")){glTranslated(0,43,-30);glRotated(-65,1,0,0);glTranslated(0,-43,30);}
+            glBegin(GL_TRIANGLES);float[] v=part.vertices;
+            for(int i=0;i<v.length;i+=8){glNormal3f(v[i+3],v[i+4],v[i+5]);glTexCoord2f(v[i+6],v[i+7]);glVertex3f(v[i],v[i+1],v[i+2]);}glEnd();glPopMatrix();
+        }
+        glDisable(GL_TEXTURE_2D);glPopMatrix();
     }
     void character(MountainWorld world){
         long poseBegin=profile?System.nanoTime():0;skinMs=0;

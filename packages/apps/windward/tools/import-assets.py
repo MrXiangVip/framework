@@ -7,6 +7,8 @@ import json
 import struct
 import tarfile
 import zlib
+import subprocess
+import tempfile
 
 APP = Path(__file__).resolve().parents[1]
 ROOT = APP.parents[2]
@@ -144,7 +146,8 @@ def main():
                 save(package,source,worker[source],archive.extractfile(member).read())
                 found.add(source)
     if found != set(worker): raise ValueError('Missing worker asset data')
-    package = ROOT/'external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage'
+    package = ROOT/'external/unity/stylized/HIGHLANDS - Stylized Environment.unitypackage'
+    if not package.exists(): package = ROOT/'external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage'
     base = 'Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/'
     highlands = {base+'Meshes/Camp/'+source:'models/'+name+'.fbx' for source,name in {
         'Log_1.fbx':'camp-log','Cart.fbx':'camp-cart','Box_1.fbx':'camp-box','Bonfire.fbx':'camp-fire',
@@ -172,12 +175,90 @@ def main():
                 save(package,source,highlands[source],archive.extractfile(member).read())
                 found.add(source)
     if found != set(highlands): raise ValueError('Missing Highlands asset data')
+    def portable(package, selections):
+        selected = {}
+        with gzip.open(package, 'rb') as stream, tarfile.open(fileobj=stream, mode='r|') as archive:
+            for member in archive:
+                if member.name.endswith('/pathname'):
+                    source = archive.extractfile(member).read().decode('utf-8').split('\n')[0].rstrip('\0\r')
+                    if source in selections: selected[member.name.rsplit('/',1)[0]+'/asset'] = source
+            while stream.read(1024*1024): pass  # Validate gzip trailer, including CRC.
+        if set(selected.values()) != set(selections):
+            raise ValueError('Missing portable assets: '+repr(sorted(set(selections)-set(selected.values()))))
+        found = set()
+        with gzip.open(package, 'rb') as stream, tarfile.open(fileobj=stream, mode='r|') as archive:
+            for member in archive:
+                source = selected.get(member.name)
+                if source is not None:
+                    save(package,source,selections[source],archive.extractfile(member).read()); found.add(source)
+            while stream.read(1024*1024): pass
+        if found != set(selections): raise ValueError('Missing portable asset data')
+
+    base = 'Assets/Raygeas/Grasslands - Stylized Nature/Assets/'
+    grasslands = {base+'Models/'+source:'models/'+name+'.fbx' for source,name in {
+        'Vegetation/Grass_1.fbx':'meadow-tuft', 'Vegetation/Grass_3.fbx':'meadow-tall',
+        'Vegetation/Bush_Small.fbx':'meadow-bush', 'Vegetation/Flowers_2.fbx':'meadow-bloom',
+        'Vegetation/Lotus_Group_1.fbx':'lotus', 'Environment/Arch_1.fbx':'ruin-arch',
+        'Environment/Shrine.fbx':'ruin-shrine', 'Environment/Chest.fbx':'cache-chest',
+        'Environment/Column_2.fbx':'ruin-column',
+        'Environment/Bridge.fbx':'wood-bridge', 'Other/Waterfall.fbx':'waterfall',
+    }.items()}
+    grasslands.update({base+'Textures/'+source:'textures/'+name+'.png' for source,name in {
+        'Vegetation/Grass_1.png':'meadow-tuft', 'Vegetation/Grass_3.png':'meadow-tall',
+        'Vegetation/Bush_Leaves.png':'meadow-bush',
+
+        'Vegetation/Flowers_2.png':'meadow-bloom', 'Vegetation/Lotus_Albedo.png':'lotus',
+        'Environment/Arch_Albedo.png':'ruin-arch', 'Environment/Shrine_Albedo.png':'ruin-shrine',
+        'Environment/Chest_Albedo.png':'cache-chest', 'Environment/Bridge_Albedo.png':'wood-bridge',
+        'Environment/Column_1,2 Wall_Albedo.png':'ruin-column',
+        'Terrain/Grass_AlbedoSmoothness.png':'meadow-ground',
+        'Terrain/GrassMud_AlbedoSmoothness.png':'meadow-mud',
+
+    }.items()})
+    grasslands.update({base+'Audio/'+source:'audio/'+name+'.wav' for source,name in {
+        'Nature/Water/Water_Creek_1.wav':'water-creek',
+        'Nature/Water/Water_Waterfall_Small.wav':'water-fall',
+        'Footsteps/Footstep_Grass_1.wav':'step-grass', 'Footsteps/Footstep_Mud_1.wav':'step-mud',
+        'Footsteps/Footstep_Sand_1.wav':'step-sand', 'Footsteps/Footstep_Wood_1.wav':'step-wood',
+        'Footsteps/Footstep_Stone_1.wav':'step-stone',
+    }.items()})
+    portable(ROOT/'external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage',grasslands)
+    base = 'Assets/PurpleSky/Caribbean Islands/'
+    coast = {base+'Models/'+source:'models/'+name+'.fbx' for source,name in {
+        'SM_CoconutPalm_03_LODs.fbx':'palm-coconut', 'SM_FanPalm_03_LODs.fbx':'palm-fan',
+        'SM_Fern_03_LODs.fbx':'coast-fern', 'SM_Rock_03_LODs.fbx':'coast-rock',
+        'FXM_Bird.fbx':'coast-bird',
+    }.items()}
+    coast.update({base+'Textures/'+source:'textures/'+name+'.png' for source,name in {
+        'CoconutPalm/T_CoconutPalmBranches_Albedo.png':'palm-coconut',
+        'FanPalm/T_FanPalm_Albedo.png':'palm-fan', 'PalmTrunk/T_PalmTrunk_Albedo.png':'palm-trunk',
+        'Fern/T_Fern_Albedo.png':'coast-fern', 'FernTrunk/T_FernTrunk_Albedo.png':'fern-trunk',
+        'Rock/T_Rock_Albedo.png':'coast-rock', 'SandDryClean/T_SandDry_Albedo.png':'sand-dry',
+        'SandWet/T_SandWet_Albedo.png':'sand-wet',
+        'Water/T_WaterFoam_AlbedoAlpha.png':'water-foam',
+        'Water/T_WaterWaves_Normal_A.png':'water-normal',
+
+    }.items()})
+    portable(ROOT/'external/unity/Caribbean Islands1.1.unitypackage',coast)
+    # New packs contain many 4K maps. Bake the same bounded size used by the renderer
+    # into portable copies; original archives and source hashes remain untouched.
+    portable_records = [r for r in records if 'Grasslands - ' in r['package'] or 'Caribbean Islands' in r['package']]
+    pngs = [str(APP/r['output']) for r in portable_records if r['output'].endswith(('.png','.wav'))]
+    with tempfile.TemporaryDirectory(prefix='windward-textures-') as classes:
+        subprocess.run(['javac','-encoding','UTF-8','-d',classes,str(APP/'tools/PrepareTextures.java')],check=True)
+        subprocess.run(['java','-Djava.awt.headless=true','-cp',classes,'PrepareTextures']+pngs,check=True)
+    for record in portable_records:
+        record['sha256'] = hashlib.sha256((APP/record['output']).read_bytes()).hexdigest()
     manifest = APP/'res/world/asset-manifest.json'
+    if manifest.exists():
+        outputs = {r['output'] for r in records}
+        for previous in json.loads(manifest.read_text())['assets']:
+            if previous['output'] not in outputs: (APP/previous['output']).unlink(missing_ok=True)
     manifest.write_text(json.dumps({'forest_input':'external/extracted/meadow-forest/res/forest/complete', 'assets':sorted(records,key=lambda r:r['output'])},ensure_ascii=False,indent=2)+'\n')
     required = APP/'required-apk-entries.txt'
     lines = [s for s in required.read_text().splitlines() if not s.startswith('res/world/')]
     lines += ['res/world/asset-manifest.json'] + sorted(r['output'] for r in records)
     required.write_text('\n'.join(dict.fromkeys(lines))+'\n')
-    print('Imported',len(records),'assets from four original packages;',sum((APP/r['output']).stat().st_size for r in records),'runtime bytes')
+    print('Imported',len(records),'assets from six original packages;',sum((APP/r['output']).stat().st_size for r in records),'runtime bytes')
 
 if __name__ == '__main__': main()

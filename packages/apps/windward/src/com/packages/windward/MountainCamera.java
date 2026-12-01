@@ -45,6 +45,18 @@ final class MountainCamera {
         return .5-radius*Math.cos(globePitch)/(2*(globeDistance-radius*Math.sin(globePitch))*Math.tan(Math.toRadians(65)/2));
     }
     boolean markerBehind(MountainWorld w){return globeDistance*Math.sin(globePitch)<MountainPlanet.RADIUS+w.y;}
+    /** Screen-space tangent of the player's heading, including perspective foreshortening. */
+    double markerAngle(MountainWorld w){
+        double relative=w.facing+globeYaw;
+        double radius=MountainPlanet.RADIUS+w.y;
+        double depth=globeDistance-radius*Math.sin(globePitch);
+        return Math.atan2((globeDistance*Math.sin(globePitch)-radius)/depth*Math.cos(relative),Math.sin(relative));
+    }
+    static String heading(double facing){
+        String[] directions={"北","东北","东","东南","南","西南","西","西北"};
+        int index=(int)Math.floor((Math.PI-facing)/(Math.PI/4)+.5);
+        return directions[Math.floorMod(index,8)];
+    }
     double targetAltitude(MountainWorld w){return globe?-MountainPlanet.RADIUS:w.y+1.35;}
     double farClip(){return globe?7000:220;}
     static double clamp(double value,double min,double max){return Math.max(min,Math.min(max,value));}

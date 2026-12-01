@@ -73,12 +73,16 @@ public final class PlanetNetworkTest {
                 await(()->{play.update(0,camera);return play.heading().contains("未开放")&&accountOwner(temp.resolve("coordinator/local-account.properties")).equals(b.identity().uuid);},"Game binds MQChat identity and persists previous home");
                 local.x=11;local.z=6;local.y=local.floor();
                 try(PlanetHost again=new PlanetHost(a.identity().uuid,a.identity().name,save)){
-                    MountainPlanet.seed=save.seed;again.publish(restored);
+                    MountainPlanet.seed=save.seed;restored.x=450;restored.z=-240;restored.y=restored.floor();again.publish(restored);
                     PlanetLink.call(aDir,"OPEN",ga,save.id,Long.toString(save.seed),Integer.toString(again.port()),again.addresses,PlanetLink.VERSION);
                     b.planets.request(a.identity().uuid);
                     approveNext(aDir,ga,again,b);
                     await(()->{poll(aDir,ga);tick(restored,again,6);play.update(0,camera);if(!play.visiting()&&play.status.contains("返回"))throw new AssertionError(play.status);return play.visiting()&&!play.remoteWorlds().isEmpty();},"Game automatically enters approved friend planet and shows host");
                     check(local.visitor&&MountainPlanet.seed==save.seed,"Visit switches active world and seed");
+                    play.interact();
+                    await(()->{poll(aDir,ga);tick(restored,again,6);play.update(0,camera);return local.boat.active;},"Host authorizes guest personal boat launch and syncs boat mode");
+                    double seaX=local.x,seaZ=local.z;
+                    await(()->{poll(aDir,ga);tick(restored,again,6);play.update(1,camera);return MountainPlanet.distance(seaX,seaZ,local.x,local.z)>.5;},"Guest boat movement is host authoritative");
                     play.returnHome("");check(!local.visitor&&Math.abs(local.x-11)<1e-9&&Math.abs(local.z-6)<1e-9,"Return restores own saved position, not friend's position");
                     b.planets.request(a.identity().uuid);approveNext(aDir,ga,again,b);
                     await(()->{poll(aDir,ga);tick(restored,again,6);play.update(0,camera);return play.visiting()&&!play.remoteWorlds().isEmpty();},"Second approved visit");

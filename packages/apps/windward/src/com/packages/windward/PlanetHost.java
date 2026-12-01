@@ -38,7 +38,7 @@ final class PlanetHost implements AutoCloseable {
     void retainFriends(Set<String> friends){for(Slot s:tickets.values())if(!friends.contains(s.ticket[9]))tickets.remove(s.ticket[5]);for(Peer p:peers.values())if(!friends.contains(p.id)){peers.remove(p.id,p);p.channel.close();}}
     int guests(){return peers.size();}
     private void serve(Socket socket){Peer peer=null;try{
-        String[] hello=PlanetLink.read(new DataInputStream(socket.getInputStream()));if(hello.length!=5)throw new IOException("无效连接");Slot slot=tickets.get(hello[2]);if(slot==null)throw new IOException("凭证已失效");
+        String[] hello=PlanetLink.read(new DataInputStream(socket.getInputStream()));if(hello.length!=6)throw new IOException("无效连接");Slot slot=tickets.get(hello[2]);if(slot==null)throw new IOException("凭证已失效");
         PlanetWire.Channel channel=PlanetWire.accept(socket,hello,slot.ticket);
         synchronized(tickets){if(!tickets.remove(hello[2],slot)||peers.size()>=4||peers.containsKey(slot.ticket[9]))throw new IOException("凭证已使用或访客已连接");peer=new Peer(slot.ticket[9],slot.name,channel);peers.put(peer.id,peer);}
         while(!closed){String[] input=channel.read();validateInput(input);peer.input=input;peer.lastInput=System.nanoTime();channel.send(peer.snapshot==null?new String[]{"WAIT"}:peer.snapshot);}

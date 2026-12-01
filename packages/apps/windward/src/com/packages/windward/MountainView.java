@@ -28,7 +28,8 @@ public final class MountainView extends View implements AutoCloseable {
     static final class Frame {
         final BufferedImage image;
         final boolean paused,nearRune,runeRead,climbing,gliding,swimming,globe,markerBehind;
-        final double markerY;
+        final double markerY,markerAngle;
+        final String heading;
         final double x,z,y,time,renderMs,targetDistance,stamina;
         final int terrainPatches;
         final String device,objective,notice,traversalHint,enemyState,region;
@@ -39,6 +40,7 @@ public final class MountainView extends View implements AutoCloseable {
         Frame(BufferedImage i,MountainWorld w,double ms,String d,int patches,MountainCamera camera,PlanetPlay planets){
             planetHeading=planets==null?"":planets.heading();planetControls=planets==null?"":planets.controls();planetStatus=planets==null?"":planets.companions();
             globe=camera.globe;markerY=camera.markerY(w);markerBehind=camera.markerBehind(w);
+            markerAngle=camera.markerAngle(w);heading=MountainCamera.heading(w.facing);
             terrainPatches=patches;
             image=i;paused=w.paused;x=w.x;z=w.z;y=w.y;time=w.time;renderMs=ms;device=d;
             region=MountainPlanet.region(w.x,w.z);
@@ -53,7 +55,8 @@ public final class MountainView extends View implements AutoCloseable {
             traversalHint=hint(w);targetDistance=MountainPlanet.distance(w.x,w.z,w.journey.guideX(w),w.journey.guideZ(w));
         }
         private static String hint(MountainWorld w){
-            if(w.swimming())return w.moving?"游泳中 · 方向键划水  Shift 加速 · 靠近浅滩可上岸":"踩水中 · 方向键游泳  Shift 加速 · 靠近浅滩可上岸";
+            if(w.boat.active)return String.format(java.util.Locale.ROOT,"航行 %.1f m/s · W/S 前进/倒退 · A/D 转向 · Shift 加速 · E 收起",Math.abs(w.boat.speed));
+            if(w.swimming())return w.moving?"游泳中 · 方向键划水  Shift 加速 · E 放下折叠艇":"踩水中 · 方向键游泳  Shift 加速 · E 放下折叠艇";
             String puzzle=w.puzzle.hint(w);if(!puzzle.isEmpty())return puzzle;
             if(w.climbing)return "攀爬中 · W/S 上下  A/D 横移  E 松手";
             if(w.gliding)return "滑翔中 · 方向键控制  空格收起";
@@ -118,8 +121,14 @@ public final class MountainView extends View implements AutoCloseable {
             panel(canvas,scale,594,my-6,12,12,0xff17333d);
             panel(canvas,scale,597,my-3,6,6,color);
             panel(canvas,scale,599,my-31,2,24,color);
-            panel(canvas,scale,612,my-51,204,32,0xed17333d);
-            text(canvas,scale,"人物位置"+(f.markerY<.07||f.markerY>.80?"（屏幕外）":f.markerBehind?"（球体背面）":" · 你在这里"),622,my-29,16,color);
+            double ax=Math.cos(f.markerAngle),ay=Math.sin(f.markerAngle);
+            int tipX=600+(int)(ax*29),tipY=my+(int)(ay*29);
+            markerLine(canvas,scale,600,my,tipX,tipY,color);
+            markerLine(canvas,scale,tipX,tipY,tipX-(int)(ax*10-ay*6),tipY-(int)(ay*10+ax*6),color);
+            markerLine(canvas,scale,tipX,tipY,tipX-(int)(ax*10+ay*6),tipY-(int)(ay*10-ax*6),color);
+            panel(canvas,scale,640,my-51,250,58,0xed17333d);
+            text(canvas,scale,"人物位置"+(f.markerY<.07||f.markerY>.80?"（屏幕外）":f.markerBehind?"（球体背面）":" · 你在这里"),650,my-29,16,color);
+            text(canvas,scale,"朝向："+f.heading+" · 箭头表示面向",650,my-7,14,color);
         }
         if(f!=null&&!f.planetHeading.isEmpty()){
             panel(canvas,scale,460,24,450,102,0xe6234140);
@@ -133,12 +142,12 @@ public final class MountainView extends View implements AutoCloseable {
         text(canvas,scale,f==null?"山谷初行 · 寻找远处的风塔":f.objective,44,98,16,0xffd7e6d6);
         panel(canvas,scale,24,696,1152,80,0xe6234140);
         text(canvas,scale,f!=null&&f.globe?"地球模式 · 按住鼠标左键或右键拖动旋转    滚轮 缩放    G 返回人物视角":"WASD / 方向键 移动    Shift 奔跑    空格 跳跃    按住鼠标右键 转动镜头    滚轮 缩放",44,726,17,0xfff2edda);
-        text(canvas,scale,f!=null&&f.globe?"金色标记 人物位置    蓝色标记 人物位于球体背面    Esc 暂停    R 重开":"J / 左键 攻击    K 闪避    E 互动 / 攀爬    空中空格 滑翔    G 星球视角    Esc 暂停    R 重开",44,754,15,0xffb9d3c4);
+        text(canvas,scale,f!=null&&f.globe?"箭头 人物朝向    金色 人物位置    蓝色 人物位于球体背面    Esc 暂停    R 重开":"J / 左键 攻击    K 闪避    E 互动 / 攀爬    空中空格 滑翔    G 星球视角    Esc 暂停    R 重开",44,754,15,0xffb9d3c4);
         if(f==null)text(canvas,scale,error.isEmpty()?"正在打开山谷…":error,44,180,20,0xffffedbd);
         else{
             panel(canvas,scale,932,24,244,76,0xd9234140);
             text(canvas,scale,f.region+" · 1 km",948,55,18,0xffe4ead7);
-            text(canvas,scale,String.format(java.util.Locale.ROOT,"目标距离 %.0f m",f.targetDistance),948,81,14,0xffb9d3c4);
+            text(canvas,scale,String.format(java.util.Locale.ROOT,"%s · 目标 %.0f m",DayNight.clock(f.time,f.x),f.targetDistance),948,81,14,0xffb9d3c4);
             text(canvas,scale,String.format(java.util.Locale.ROOT,"经度 %.1f°  纬度 %.1f°",Math.toDegrees(f.x/MountainPlanet.RADIUS),-Math.toDegrees(f.z/MountainPlanet.RADIUS)),948,121,13,0xffe4ead7);
             if(Boolean.getBoolean("framework.windward.profile"))text(canvas,scale,String.format(java.util.Locale.ROOT,"GL / 读回 %.1f ms",f.renderMs),948,146,14,0xffe4ead7);
             if(!f.notice.isEmpty()){panel(canvas,scale,260,154,680,58,0xe6234140);text(canvas,scale,f.notice,280,191,18,0xffffedbd);}
@@ -160,6 +169,10 @@ public final class MountainView extends View implements AutoCloseable {
         canvas.restore();
     }
     private static String shortPlanetText(String text,int limit){return text.codePointCount(0,text.length())<=limit?text:text.substring(0,text.offsetByCodePoints(0,limit-1))+"…";}
+    private static void markerLine(Canvas c,double s,int x,int y,int tx,int ty,int color){
+        int steps=Math.max(Math.abs(tx-x),Math.abs(ty-y));
+        for(int i=0;i<=steps;i++)panel(c,s,x+(tx-x)*i/Math.max(1,steps)-1,y+(ty-y)*i/Math.max(1,steps)-1,3,3,color);
+    }
     private static void panel(Canvas c,double s,int x,int y,int w,int h,int color){c.fillRect((int)(x*s),(int)(y*s),(int)(w*s),(int)(h*s),color);}
     private static void text(Canvas c,double s,String value,int x,int y,int size,int color){c.drawText(value,(int)(x*s),(int)(y*s),Math.max(10,(int)(size*s)),color);}
     @Override public boolean dispatchKeyEvent(KeyEvent event){

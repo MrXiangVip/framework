@@ -36,16 +36,16 @@ final class PlanetWire {
     }
     static Channel connect(Socket socket,String[] ticket)throws Exception{
         String clientNonce=PlanetLink.secret();DataOutputStream out=new DataOutputStream(socket.getOutputStream());DataInputStream in=new DataInputStream(socket.getInputStream());
-        PlanetLink.write(out,"HELLO",PlanetLink.VERSION,ticket[5],ticket[9],clientNonce);
-        String[] reply=PlanetLink.read(in);if(reply.length!=3||!reply[0].equals("CHALLENGE"))throw new IOException("星球拒绝连接");
-        String transcript=PlanetLink.pack(ticket[5],ticket[8],ticket[9],clientNonce,reply[1]);
+        PlanetLink.write(out,"HELLO",PlanetLink.VERSION,ticket[5],ticket[9],clientNonce,OceanBiome.REVISION);
+        String[] reply=PlanetLink.read(in);if(reply.length!=4||!reply[0].equals("CHALLENGE")||!reply[3].equals(OceanBiome.REVISION))throw new IOException("星球拒绝连接，请确认双方已更新至相同的海洋版本");
+        String transcript=PlanetLink.pack(ticket[5],ticket[8],ticket[9],clientNonce,reply[1],OceanBiome.REVISION);
         if(!proofMatches(ticket[6],"server:"+transcript,reply[2]))throw new IOException("星球身份校验失败");
         PlanetLink.write(out,"PROOF",proof(ticket[6],"client:"+transcript));return new Channel(socket,ticket[6],transcript,false);
     }
     static Channel accept(Socket socket,String[] hello,String[] ticket)throws Exception{
-        if(hello.length!=5||!hello[0].equals("HELLO")||!hello[1].equals(PlanetLink.VERSION)||!hello[2].equals(ticket[5])||!hello[3].equals(ticket[9])||hello[4].length()!=43||Long.parseLong(ticket[7])<System.currentTimeMillis())throw new IOException("访问凭证无效或已过期");
-        String nonce=PlanetLink.secret(),transcript=PlanetLink.pack(ticket[5],ticket[8],ticket[9],hello[4],nonce);
-        DataOutputStream out=new DataOutputStream(socket.getOutputStream());PlanetLink.write(out,"CHALLENGE",nonce,proof(ticket[6],"server:"+transcript));String[] proof=PlanetLink.read(new DataInputStream(socket.getInputStream()));
+        if(hello.length!=6||!hello[0].equals("HELLO")||!hello[1].equals(PlanetLink.VERSION)||!hello[5].equals(OceanBiome.REVISION)||!hello[2].equals(ticket[5])||!hello[3].equals(ticket[9])||hello[4].length()!=43||Long.parseLong(ticket[7])<System.currentTimeMillis())throw new IOException("访问凭证无效或已过期");
+        String nonce=PlanetLink.secret(),transcript=PlanetLink.pack(ticket[5],ticket[8],ticket[9],hello[4],nonce,OceanBiome.REVISION);
+        DataOutputStream out=new DataOutputStream(socket.getOutputStream());PlanetLink.write(out,"CHALLENGE",nonce,proof(ticket[6],"server:"+transcript),OceanBiome.REVISION);String[] proof=PlanetLink.read(new DataInputStream(socket.getInputStream()));
         if(proof.length!=2||!proof[0].equals("PROOF")||!proofMatches(ticket[6],"client:"+transcript,proof[1]))throw new IOException("访客身份校验失败");
         return new Channel(socket,ticket[6],transcript,true);
     }

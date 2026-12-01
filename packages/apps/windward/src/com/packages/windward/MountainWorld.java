@@ -6,6 +6,8 @@ import java.util.*;
 final class MountainWorld {
     static final double RADIUS=.36, STEP=1.0/120;
     final PlanetTerrain terrain=new PlanetTerrain();
+    final MountainBoat boat=new MountainBoat();
+    final List<PlanetTerrain.Prop> lakeProps=new ArrayList<>();
     double headingTurn;
     boolean visitor;
     static final class Obstacle {
@@ -25,7 +27,7 @@ final class MountainWorld {
     double gait,locomotion,runBlend,airBlend,landing,visualFacing,swimBlend,swimPhase;
     boolean grounded=true,paused,moving;
     MountainWorld(){
-        MountainCamp.addSolids(props);MountainVillage.addSolids(props);
+        MountainCamp.addSolids(props);MountainVillage.addSolids(props);ExpeditionBiome.addSolids(props);
         for(int i=0;i<65;i++){
             double tx=-43+(i*17%86),tz=-40+(i*29%82);
             if(MountainVillage.clearing(tx,tz))continue;
@@ -36,13 +38,14 @@ final class MountainWorld {
         rocks.add(new Obstacle(29,-17,1.6,2.4));rocks.add(new Obstacle(-14,-13,2.2,3));
         reset();
     }
-    void reset(){headingTurn=0;x=0;z=12;y=ground(x,z);vy=0;facing=Math.PI;grounded=true;time=distance=0;paused=moving=false;gait=locomotion=runBlend=airBlend=landing=swimBlend=swimPhase=0;visualFacing=facing;stamina=100;climbing=gliding=false;journey.reset();combat.reset();puzzle.reset();}
+    void reset(){boat.reset();lakeProps.clear();lakeProps.addAll(ExpeditionBiome.lakeProps());headingTurn=0;x=0;z=12;y=ground(x,z);vy=0;facing=Math.PI;grounded=true;time=distance=0;paused=moving=false;gait=locomotion=runBlend=airBlend=landing=swimBlend=swimPhase=0;visualFacing=facing;stamina=100;climbing=gliding=false;journey.reset();combat.reset();puzzle.reset();}
     static double pathX(double z){return MountainJourney.pathX(z);}
     static double rawHeight(double x,double z){return MountainPlanet.height(MountainPlanet.normal(x,z));}
     static double ground(double x,double z){return PlanetTerrain.ground(x,z);}
     boolean blocked(double px,double pz){return solidAt(px,pz,y);}
     boolean solidAt(double px,double pz,double feet){return puzzle.blocks(px,pz,feet,RADIUS)||staticSolidAt(px,pz,feet);}
     boolean staticSolidAt(double px,double pz,double feet){
+        if(Math.abs(pz-ExpeditionBiome.BRIDGE_Z)<5.8&&Math.abs(px-ExpeditionBiome.BRIDGE_X)>1.35&&Math.abs(px-ExpeditionBiome.BRIDGE_X)<1.9&&feet<ExpeditionBiome.BRIDGE_BASE+2)return true;
         if(MountainVillage.carrierBlocks(px,pz,feet,RADIUS,time))return true;
         if(MountainTraversal.inside(px,pz,RADIUS)&&feet<MountainTraversal.TOP-.05)return true;
         for(Obstacle o:trees)if(Math.hypot(px-o.x,pz-o.z)<o.r+RADIUS&&feet<ground(o.x,o.z)+o.height)return true;
@@ -50,15 +53,18 @@ final class MountainWorld {
         for(Obstacle o:props)if(Math.hypot(px-o.x,pz-o.z)<o.r+RADIUS&&feet<ground(o.x,o.z)+o.height)return true;
         for(PlanetTerrain.Prop p:terrain.nearby(px,pz))
             if(p.r>0&&MountainPlanet.distance(px,pz,p.x,p.z)<p.r+RADIUS&&feet<ground(p.x,p.z)+p.height)return true;
+        for(PlanetTerrain.Prop p:lakeProps)
+            if(p.r>0&&MountainPlanet.distance(px,pz,p.x,p.z)<p.r+RADIUS&&feet<ground(p.x,p.z)+p.height)return true;
         return false;
     }
     // Simple buoyant support keeps the torso above deep water; shallow shores remain walkable.
-    double floorAt(double px,double pz){return Math.max(MountainPlanet.WATER-.9,Math.max(MountainTraversal.floor(px,pz),puzzle.support(px,pz)));}
-    boolean swimming(){return ground(x,z)<MountainPlanet.WATER-.9&&y<MountainPlanet.WATER+.1;}
-    double floor(){return floorAt(x,z);}
+    double floorAt(double px,double pz){return Math.max(ExpeditionBiome.bridgeFloor(px,pz),Math.max(MountainPlanet.WATER-.9,Math.max(MountainTraversal.floor(px,pz),puzzle.support(px,pz))));}
+    boolean swimming(){return !boat.active&&ground(x,z)<MountainPlanet.WATER-.9&&y<MountainPlanet.WATER+.1;}
+    double floor(){return boat.active?MountainBoat.DECK:floorAt(x,z);}
     void interact(){
         if(paused||journey.summaryOpen||combat.health<=0)return;
         if(combat.busy())return;
+        if(boat.interact(this))return;
         if(visitor){
             if(climbing){climbing=false;vy=0;return;}
             if(MountainTraversal.nearFace(this)&&stamina>5){climbing=true;gliding=false;grounded=false;vy=0;z=MountainTraversal.FRONT+RADIUS+.04;return;}
@@ -71,7 +77,7 @@ final class MountainWorld {
     }
     void jump(){
         if(paused||journey.summaryOpen||combat.health<=0)return;
-        if(combat.busy()||puzzle.pushing)return;
+        if(boat.active||combat.busy()||puzzle.pushing)return;
         if(climbing){climbing=false;vy=3;return;}
         if(grounded){vy=7.6;grounded=false;}
         else if(gliding)gliding=false;
@@ -80,7 +86,9 @@ final class MountainWorld {
     void step(double horizontal,double forward,boolean sprint,double yaw){
         if(paused||journey.summaryOpen||combat.health<=0)return;
         boolean wasGrounded=grounded;double impact=vy,oldDistance=distance;
-        moving=false;time+=STEP;double length=Math.hypot(horizontal,forward);
+        moving=false;time+=STEP;
+        if(boat.active){boat.step(this,horizontal,forward,sprint);return;}
+        double length=Math.hypot(horizontal,forward);
         if(puzzle.pushing){puzzle.push(this,forward);}
         else if(climbing){
             stamina=Math.max(0,stamina-18*STEP);facing=Math.PI;

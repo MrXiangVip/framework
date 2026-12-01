@@ -9,7 +9,11 @@ import static org.lwjgl.assimp.Assimp.*;
 
 /** Imports actual user-supplied FBX meshes. Arrays contain position, normal and UV. */
 final class MountainAssets {
-    static final String[] MODELS={"tree","birch","rock","roundrock","grass","flowers","mushrooms","tent","runestone","pine","fern","lilypad","camp-log","camp-cart","camp-box","camp-fire","village-cabin","village-mill","village-well","village-fence","fruit"};
+    static final String[] MODELS;
+    static {
+        java.util.List<String> models=new ArrayList<>(Arrays.asList("tree","birch","rock","roundrock","grass","flowers","mushrooms","tent","runestone","pine","fern","lilypad","camp-log","camp-cart","camp-box","camp-fire","village-cabin","village-mill","village-well","village-fence","fruit"));
+        Collections.addAll(models,ExpeditionAssets.MODELS);MODELS=models.toArray(new String[0]);
+    }
     static final class Part {
         final String material,name;final float[] vertices;final boolean leaves;
         Part(String material,String name,float[] vertices,boolean leaves){this.material=material;this.name=name;this.vertices=vertices;this.leaves=leaves;}
@@ -33,6 +37,10 @@ final class MountainAssets {
         }
         for(int i=0;i<node.mNumChildren();i++){double[] found=rotorPivot(AINode.create(node.mChildren().get(i)));if(found!=null)return found;}return null;
     }
+    private static void meshNodes(AINode node,String[] names){
+        for(int i=0;i<node.mNumMeshes();i++)names[node.mMeshes().get(i)]=node.mName().dataString();
+        for(int i=0;i<node.mNumChildren();i++)meshNodes(AINode.create(node.mChildren().get(i)),names);
+    }
     Model load(String name)throws IOException{
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
         try(InputStream in=resource("models/"+name+".fbx")){byte[] b=new byte[65536];int n;while((n=in.read(b))!=-1)bytes.write(b,0,n);}
@@ -52,13 +60,22 @@ final class MountainAssets {
                 try{model.rotorPivot=rotorPivot(source.mRootNode());}finally{aiReleaseImport(source);}
                 if(model.rotorPivot==null)throw new IOException("Missing windmill blade rotation pivot");
             }
+            String[] nodeNames=new String[scene.mNumMeshes()];meshNodes(scene.mRootNode(),nodeNames);
+            boolean exportedLods=false;for(String node:nodeNames)if(node!=null&&node.toLowerCase(Locale.ROOT).matches(".*lod[_ ]?[0-9]+.*"))exportedLods=true;
             for(int m=0;m<scene.mNumMeshes();m++){
                 AIMesh mesh=AIMesh.create(scene.mMeshes().get(m));
                 String meshName=mesh.mName().dataString();
-                String lower=meshName.toLowerCase(Locale.ROOT);
+                String lower=(ExpeditionAssets.owns(name)?nodeNames[m]+" ":"")+meshName.toLowerCase(Locale.ROOT);
+                lower=lower.toLowerCase(Locale.ROOT);
                 int wanted=(name.equals("tree")||name.equals("birch")||name.equals("fruit")||name.equals("flowers"))?1:0;
                 java.util.regex.Matcher lod=java.util.regex.Pattern.compile("lod[_ ]?([0-9]+)").matcher(lower);
                 boolean hasLod=lod.find();
+                if(ExpeditionAssets.owns(name)&&!name.equals("coast-bird")){
+                    // Exported FBXs contain all LODs and, sometimes, a separate collision mesh.
+                    // Node names retain LOD labels when individual mesh names do not.
+                    if((exportedLods&&!hasLod)||lower.contains("col_"))continue;
+                    wanted=(name.startsWith("palm-")||name.startsWith("coast-"))?1:0;
+                }
                 if(name.startsWith("camp-")&&!hasLod)continue;
                 if(hasLod&&Integer.parseInt(lod.group(1))!=wanted)continue;
                 AIMaterial material=AIMaterial.create(scene.mMaterials().get(mesh.mMaterialIndex()));
@@ -88,6 +105,7 @@ final class MountainAssets {
                 if(foliage.length>0)model.parts.add(new Part(mat,meshName,foliage,true));
                 model.triangles+=count/3;
             }
+            if(name.equals("coast-bird")&&model.height()<.001f)model.maxY=model.minY+Math.max(.01f,(model.maxX-model.minX)*.15f);
             if(model.triangles==0||!Float.isFinite(model.height())||model.height()<=0)throw new IOException("模型没有有效几何："+name);
             return model;
         }finally{if(scene!=null)aiReleaseImport(scene);MemoryUtil.memFree(buffer);}

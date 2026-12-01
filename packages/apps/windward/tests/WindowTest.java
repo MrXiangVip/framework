@@ -70,7 +70,10 @@ public final class WindowTest {
                 key(view,KeyEvent.DOWN,KeyEvent.ENTER);key(view,KeyEvent.UP,KeyEvent.ENTER);pump(100);
                 key(view,KeyEvent.DOWN,'e');key(view,KeyEvent.UP,'e');pump(100);check(!(boolean)field(field(game,"frame"),"climbing"),"E releases climb");
                 queue(game,()->{try{Object w=field(game,"world");set(w,"x",-13.0);set(w,"z",-20.0);set(w,"y",8.0);set(w,"grounded",false);set(w,"vy",-3.0);}catch(Exception e){throw new RuntimeException(e);}});pump(100);
-                key(view,KeyEvent.DOWN,' ');key(view,KeyEvent.UP,' ');pump(150);check((boolean)field(field(game,"frame"),"gliding"),"Space key deploys airborne wing");
+                key(view,KeyEvent.DOWN,' ');key(view,KeyEvent.UP,' ');pump(150);
+                long glideDeadline=System.nanoTime()+3000000000L;
+                while(!(boolean)field(field(game,"frame"),"gliding")&&System.nanoTime()<glideDeadline)pump(30);
+                check((boolean)field(field(game,"frame"),"gliding"),"Space key deploys airborne wing");
                 ImageIO.write(ViewRootImpl.renderToImage(decor,1200,800),"png",new File("out/windward-tests/gliding-window.png"));
                 key(view,KeyEvent.DOWN,'r');key(view,KeyEvent.UP,'r');pump(150);
                 long traversalResetDeadline=System.nanoTime()+5000000000L;
@@ -126,7 +129,17 @@ public final class WindowTest {
                 key(view,KeyEvent.DOWN,'w');pump(500);
                 check(((String)field(field(game,"frame"),"traversalHint")).startsWith("游泳中"),"Directional input switches to swimming");
                 ImageIO.write(ViewRootImpl.renderToImage(decor,1200,800),"png",new File("out/windward-tests/swimming-window.png"));
-                key(view,KeyEvent.UP,'w');key(view,KeyEvent.DOWN,'r');key(view,KeyEvent.UP,'r');pump(150);
+                key(view,KeyEvent.UP,'w');key(view,KeyEvent.DOWN,'e');key(view,KeyEvent.UP,'e');pump(200);
+                long boatDeadline=System.nanoTime()+3000000000L;
+                while(!((String)field(field(game,"frame"),"traversalHint")).startsWith("航行")&&System.nanoTime()<boatDeadline)pump(30);
+                check(((String)field(field(game,"frame"),"traversalHint")).startsWith("航行"),"E launches folding boat through real window");
+                double boatX=(double)field(field(game,"frame"),"x"),boatZ=(double)field(field(game,"frame"),"z");
+                key(view,KeyEvent.DOWN,'w');pump(650);key(view,KeyEvent.UP,'w');pump(100);
+                check(Math.hypot((double)field(field(game,"frame"),"x")-boatX,(double)field(field(game,"frame"),"z")-boatZ)>.5,"W drives boat through window input");
+                ImageIO.write(ViewRootImpl.renderToImage(decor,1200,800),"png",new File("out/windward-tests/boating-window.png"));
+                key(view,KeyEvent.DOWN,'e');key(view,KeyEvent.UP,'e');pump(200);
+                check((boolean)field(field(game,"frame"),"swimming"),"E folds offshore boat and returns to swimming");
+                key(view,KeyEvent.DOWN,'r');key(view,KeyEvent.UP,'r');pump(150);
                 // Returning across regions rebuilds static terrain before publishing the next frame.
                 long restartDeadline=System.nanoTime()+5000000000L;
                 while((boolean)field(field(game,"frame"),"swimming")&&System.nanoTime()<restartDeadline)pump(30);
@@ -140,6 +153,6 @@ public final class WindowTest {
                 a.getWindowManager().removeView(decor);a.performDestroy();Thread worker=(Thread)field(game,"worker");if(worker!=null){worker.join(5000);check(!worker.isAlive(),"Destruction releases render worker");}
             }
         }
-        System.out.println("PASS: isolated APK, framework X11 window, input, running/swimming, combat keys/mouse, traversal, push/tower/summary, pause, restart, camera drag, focus, resize and GL cleanup");
+        System.out.println("PASS: isolated APK, framework X11 window, input, running/swimming/boating, combat keys/mouse, traversal, push/tower/summary, pause, restart, camera drag, focus, resize and GL cleanup");
     }
 }

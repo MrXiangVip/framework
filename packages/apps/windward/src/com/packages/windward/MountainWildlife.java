@@ -21,7 +21,7 @@ final class MountainWildlife {
         List<Spawn> result=new ArrayList<>();
         MountainPlanet.Vec n=PlanetTerrain.direction(tile.face,tile.u()+tile.size()/2,tile.v()+tile.size()/2);
         double x=MountainPlanet.longitude(n),z=MountainPlanet.latitude(n);
-        if(MountainPlanet.distance(0,0,x,z)<75)return result;
+        if(MountainPlanet.distance(0,0,x,z)<75||PolarBiome.barren(n))return result;
         double h=MountainWorld.ground(x,z);
         if(random.nextDouble()<.09)for(int i=0;i<3;i++)result.add(new Spawn(x,z,random.nextDouble()*Math.PI*2,true));
         if(h>MountainPlanet.WATER+1&&h<28&&MountainPlanet.moisture(n)>.35&&random.nextDouble()<.3)
@@ -33,6 +33,7 @@ final class MountainWildlife {
         List<Spawn> result=new ArrayList<>();
         for(int i=0;i<5;i++)result.add(new Spawn(3+i*1.3,5+i*1.1,i*1.7,false));
         for(int i=0;i<3;i++)result.add(new Spawn(0,-12,i*.7,true));
+        for(int i=0;i<4;i++)result.add(new Spawn(145,-110,i*1.6,true));
         for(PlanetTerrain.Tile tile:tiles)if(tile.level==PlanetTerrain.DEPTH)result.addAll(spawns(tile));
         MountainPlanet.Vec n=PlanetTerrain.direction(next.face,next.u()+next.size()/2,next.v()+next.size()/2);
         final double x=MountainPlanet.longitude(n),z=MountainPlanet.latitude(n);

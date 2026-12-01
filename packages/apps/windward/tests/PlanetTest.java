@@ -86,6 +86,13 @@ public final class PlanetTest {
         w.jump();double y=w.y;for(int i=0;i<20;i++)w.step(0,0,false,0);check(w.y>y&&!w.grounded,"Polar jump rises radially against gravity");
         for(int i=0;i<150;i++)w.step(0,0,false,0);near(w.y,w.floor(),1e-8,"Polar gravity lands on spherical terrain");
         w.reset();camera.reset();camera.globe=true;camera.update(w);
+        check(MountainCamera.heading(Math.PI).equals("北")&&MountainCamera.heading(Math.PI/2).equals("东"),"Heading labels use geographic north and east");
+        w.facing=Math.PI/2;near(camera.markerAngle(w),0,1e-8,"East heading points right in initial globe view");
+        camera.globeYaw=Math.PI;near(Math.abs(camera.markerAngle(w)),Math.PI,1e-8,"Globe rotation reverses heading projection");
+        camera.reset();camera.globe=true;w.facing=Math.PI;
+        camera.globePitch=1.2;check(Math.sin(camera.markerAngle(w))<0,"Visible north heading points up");
+        camera.globePitch=-.5;check(Math.sin(camera.markerAngle(w))>0,"Far-side north heading reverses with globe perspective");
+        camera.reset();camera.globe=true;camera.update(w);
         near(MountainPlanet.frame(w.x,w.z).point(camera.eyeX-w.x,camera.eyeY,camera.eyeZ-w.z).length(),3000,1e-8,"Overview camera orbits sphere centre");
         double surfaceYaw=camera.yaw,surfacePitch=camera.pitch;
         double beforeX=camera.eyeX;camera.orbit(150,-300);camera.update(w);
@@ -131,9 +138,9 @@ public final class PlanetTest {
             regions.add(MountainPlanet.region(px,pz));
             for(PlanetTerrain.Prop p:w.terrain.props(PlanetTerrain.leaf(px,pz))){
                 models.add(p.model);
-                check(p.model.equals("lilypad")||MountainWorld.ground(p.x,p.z)>MountainPlanet.WATER,"Land vegetation never spawns underwater");
-                if(p.model.equals("lilypad"))check(MountainWorld.ground(p.x,p.z)<MountainPlanet.WATER&&p.r==0,"Water lilies occupy water and do not block movement");
-                if(p.r==0&&!p.model.equals("lilypad")){
+                check(ExpeditionBiome.floating(p.model)||MountainWorld.ground(p.x,p.z)>MountainPlanet.WATER,"Land vegetation never spawns underwater");
+                if(ExpeditionBiome.floating(p.model))check(MountainWorld.ground(p.x,p.z)<MountainPlanet.WATER&&p.r==0,"Water lilies occupy water and do not block movement");
+                if(p.r==0&&!ExpeditionBiome.floating(p.model)){
                     boolean clear=true;for(PlanetTerrain.Prop other:w.terrain.nearby(p.x,p.z))
                         if(other.r>0&&MountainPlanet.distance(p.x,p.z,other.x,other.z)<other.r+MountainWorld.RADIUS)clear=false;
                     if(clear){clearPlants++;check(!w.staticSolidAt(p.x,p.z,MountainWorld.ground(p.x,p.z)),"Isolated ground cover does not block player");}
@@ -169,5 +176,58 @@ public final class PlanetTest {
         check(before==wildlife.active(),"Stationary camera does not recreate animal populations");
         System.out.println("PASS: deterministic bounded wildlife, flight clearance, movement and pause");
     }
-    public static void main(String[] args){topology();terrain();controller();waterAndHabitats();wildlife();System.out.println("PASS: spherical circuits, poles, radial gravity, collision seams and bounded deterministic terrain");}
+    static void polarRegions(){
+        long previous=MountainPlanet.seed;
+        try{
+            for(long seed:new long[]{0,123456,987654321}){
+                MountainPlanet.seed=seed;
+                int ocean=0,islands=0;PlanetTerrain terrain=new PlanetTerrain();
+                for(int i=0;i<120;i++){
+                    double lon=i*Math.PI*2/120,x=lon*MountainPlanet.RADIUS;
+                    double north=Math.toRadians(75)*MountainPlanet.RADIUS;
+                    double h=MountainWorld.ground(x,north);
+                    if(h<MountainPlanet.WATER)ocean++;else islands++;
+                    check(MountainWorld.ground(x,-north)>MountainPlanet.WATER+15,"Southern interior is a raised continent");
+                    for(double z:new double[]{north,-north}){
+                        for(PlanetTerrain.Prop p:terrain.props(PlanetTerrain.leaf(x,z)))
+                            check(p.model.equals("rock"),"No temperate vegetation in polar habitats");
+                        check(MountainWildlife.spawns(PlanetTerrain.leaf(x,z)).isEmpty(),"No temperate wildlife in polar habitats");
+                    }
+                }
+                check(ocean>30&&islands>5,"North has both ocean channels and islands for each seed");
+                for(int sign:new int[]{-1,1}){
+                    double z=sign*Math.PI/2*MountainPlanet.RADIUS;
+                    MountainWorld w=new MountainWorld();w.x=0;w.z=z;w.y=w.floor();
+                    check(!w.swimming(),"Both pole centres support walking");
+                    near(w.floor(),MountainWorld.ground(w.x,w.z),1e-9,"Ice collision matches terrain");
+                    near(MountainWorld.ground(0,z),MountainWorld.ground(2100,z),1e-8,"Polar terrain independent of longitude at pole");
+                    check(MountainPlanet.region(0,z).startsWith(sign>0?"北极":"南极"),"Pole has distinct regional name");
+                    for(int step=0;step<240;step++)w.step(0,1,false,0);
+                    check(Double.isFinite(w.x)&&Double.isFinite(w.z)&&w.y>=w.floor()-1e-8,"Polar movement keeps stable foot support");
+                }
+                MountainPlanet.Vec edge=MountainPlanet.normal(400,Math.PI/3*MountainPlanet.RADIUS);
+                near(PolarBiome.height(edge,17),17,1e-9,"60 degree boundary preserves existing terrain");
+            }
+        }finally{MountainPlanet.seed=previous;}
+        System.out.println("PASS: seeded Arctic ocean/islands, Antarctic continent, ice support and polar habitats");
+    }
+    static void daylightCycle(){
+        near(DayNight.hour(0,0),9,1e-12,"New game starts at 09:00");
+        near(DayNight.hour(3600,0),9,1e-12,"One real hour completes a solar day");
+        near(DayNight.hour(150,0),10,1e-12,"150 simulation seconds is one local hour");
+        check(DayNight.clock(2250,0).equals("00:00"),"Clock wraps at midnight");
+        near(DayNight.elevation(450,0,0),1,1e-12,"Camp noon sun is overhead");
+        near(DayNight.elevation(2250,0,0),-1,1e-12,"Camp midnight sun is below ground");
+        near(DayNight.elevation(450,Math.PI*1000,0),-1,1e-12,"Opposite hemisphere has night at camp noon");
+        for(double time:new double[]{0,450,1800,2250,3600,1e10}){
+            near(DayNight.sun(time).sub(DayNight.sun(time+3600)).length(),0,1e-8,"Solar direction repeats after an hour");
+            near(DayNight.elevation(time,Math.PI*1000,500),DayNight.elevation(time,-Math.PI*1000,500),1e-12,"Lighting continuous at longitude seam");
+            for(int sign:new int[]{-1,1})near(DayNight.elevation(time,200,sign*Math.PI*500),0,1e-12,"Equinox poles stay at horizon");
+        }
+        near(DayNight.daylight(-.120001),DayNight.daylight(-.119999),1e-8,"Twilight blends smoothly");
+        MountainWorld w=new MountainWorld();w.paused=true;w.step(0,0,false,0);near(w.time,0,0,"Pause freezes daylight clock");
+        w.paused=false;w.step(0,0,false,0);near(w.time,MountainWorld.STEP,1e-12,"Clock advances with simulation");
+        System.out.println("PASS: one-hour solar cycle, local clock, opposite hemispheres, seams, equinox poles and pause");
+    }
+    public static void main(String[] args){topology();terrain();controller();waterAndHabitats();wildlife();polarRegions();daylightCycle();System.out.println("PASS: spherical circuits, poles, radial gravity, collision seams and bounded deterministic terrain");}
 }

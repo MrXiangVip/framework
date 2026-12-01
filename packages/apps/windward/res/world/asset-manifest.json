@@ -2,25 +2,74 @@
   "forest_input": "external/extracted/meadow-forest/res/forest/complete",
   "assets": [
     {
-      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "package": "external/unity/stylized/HIGHLANDS - Stylized Environment.unitypackage",
       "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Audio/Environment/Fire/Fire_1.wav",
       "output": "res/world/audio/camp-fire.wav",
       "source_sha256": "5404b83d69027433741bf86c1b3d3c8c438a89885a49c4079cd0af6d50da491f",
       "sha256": "5404b83d69027433741bf86c1b3d3c8c438a89885a49c4079cd0af6d50da491f"
     },
     {
-      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "package": "external/unity/stylized/HIGHLANDS - Stylized Environment.unitypackage",
       "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Audio/Forest/Ravens/Crow_1.wav",
       "output": "res/world/audio/forest-bird.wav",
       "source_sha256": "a85b245cfaa00b922d94047ce81bfa57188f61a1d523a83b9758619e1f9d5677",
       "sha256": "a85b245cfaa00b922d94047ce81bfa57188f61a1d523a83b9758619e1f9d5677"
     },
     {
-      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "package": "external/unity/stylized/HIGHLANDS - Stylized Environment.unitypackage",
       "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Audio/Forest/Winds/Wind_1.wav",
       "output": "res/world/audio/forest-wind.wav",
       "source_sha256": "8bd784cc29aedc0da11fc1a854cce0a1247e17f06bbda176a3365aed3fda73d0",
       "sha256": "8bd784cc29aedc0da11fc1a854cce0a1247e17f06bbda176a3365aed3fda73d0"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Audio/Footsteps/Footstep_Grass_1.wav",
+      "output": "res/world/audio/step-grass.wav",
+      "source_sha256": "071a4dcb27826c4d91f33a643f037147118c821c65a4a35c1161b049341882a0",
+      "sha256": "2a3aa3df31c88751dd5a7ee87e42779b176ef01da11bcb5bb76969d017a057c6"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Audio/Footsteps/Footstep_Mud_1.wav",
+      "output": "res/world/audio/step-mud.wav",
+      "source_sha256": "430d1d1c1d2e40f912763646aecb040a8a2e8aa2bbcfb91eb2c1070d0c9f41da",
+      "sha256": "d5bdbe97266cb10e14a9bcdc672181e359922c187d76e05b6ec2340117c101ed"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Audio/Footsteps/Footstep_Sand_1.wav",
+      "output": "res/world/audio/step-sand.wav",
+      "source_sha256": "127cfd787b90980d662158ea0a8db847db24f73b8c2a7b5b37f5ecb5d2491c90",
+      "sha256": "ee08dc940e203bdbc10d9116342d8e5464c169dc872a1b8b10b0718a856652bb"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Audio/Footsteps/Footstep_Stone_1.wav",
+      "output": "res/world/audio/step-stone.wav",
+      "source_sha256": "b9cd0d1a1e2b4a611eef5a5fed0538782e877ab68533e66e4a96f07b9fae54e7",
+      "sha256": "d2fa8480ee7cdb427567e5d323faf89d994e200c441260314a6185c0e95e9373"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Audio/Footsteps/Footstep_Wood_1.wav",
+      "output": "res/world/audio/step-wood.wav",
+      "source_sha256": "924eceb600b2e7a7c20c9503354463a07963f28bbe90dec1f0ab52a665b6d7f3",
+      "sha256": "73aca8db7617ec7d66740a91b0fceeedbeac8968f3a6de7f3a8700ffd57f161f"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Audio/Nature/Water/Water_Creek_1.wav",
+      "output": "res/world/audio/water-creek.wav",
+      "source_sha256": "b662da04d91e88bba8396f678142564664b542153d9924cbf406ff10761b5420",
+      "sha256": "5485a244084d44c5cfad3bd40a96198b8aec06b43f728a6cb9ab5a31fc122abf"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Audio/Nature/Water/Water_Waterfall_Small.wav",
+      "output": "res/world/audio/water-fall.wav",
+      "source_sha256": "7e14e2bb303d86b6dda29322ad9a825ac6103c854a814241d60809bd12846044",
+      "sha256": "56ad3ac1af028c4dbf606a45fd74797eddf48dd74ce1599d349ac9565e51e820"
     },
     {
       "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
@@ -30,32 +79,60 @@
       "sha256": "3423534b45d0be5ef5b58ea3015f6beb848ed3ad7612885e6b1f642c6f81e23c"
     },
     {
-      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Models/Environment/Chest.fbx",
+      "output": "res/world/models/cache-chest.fbx",
+      "source_sha256": "1d79aaf774f2b06131b530eade164d7b9a6915558e6f4748a128cfc12ac11a37",
+      "sha256": "1d79aaf774f2b06131b530eade164d7b9a6915558e6f4748a128cfc12ac11a37"
+    },
+    {
+      "package": "external/unity/stylized/HIGHLANDS - Stylized Environment.unitypackage",
       "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Meshes/Camp/Box_1.fbx",
       "output": "res/world/models/camp-box.fbx",
       "source_sha256": "1a9af97acd7fc2367a457d104df2a0758ae5f9215f6e18b883938df7976759fa",
       "sha256": "1a9af97acd7fc2367a457d104df2a0758ae5f9215f6e18b883938df7976759fa"
     },
     {
-      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "package": "external/unity/stylized/HIGHLANDS - Stylized Environment.unitypackage",
       "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Meshes/Camp/Cart.fbx",
       "output": "res/world/models/camp-cart.fbx",
       "source_sha256": "dfa1402f7dbfd8a3862ef34431411f223496b6476bbd5629a113e9ac697d95c9",
       "sha256": "dfa1402f7dbfd8a3862ef34431411f223496b6476bbd5629a113e9ac697d95c9"
     },
     {
-      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "package": "external/unity/stylized/HIGHLANDS - Stylized Environment.unitypackage",
       "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Meshes/Camp/Bonfire.fbx",
       "output": "res/world/models/camp-fire.fbx",
       "source_sha256": "2dcb296f7fbd8acfa93e062698a7f123c2ce2377bfa4e8913f247ea66cae91ef",
       "sha256": "2dcb296f7fbd8acfa93e062698a7f123c2ce2377bfa4e8913f247ea66cae91ef"
     },
     {
-      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "package": "external/unity/stylized/HIGHLANDS - Stylized Environment.unitypackage",
       "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Meshes/Camp/Log_1.fbx",
       "output": "res/world/models/camp-log.fbx",
       "source_sha256": "f9e9afbbae37bed27f74f2218b30c88f81c79b43ddfa69900b4daddfa7c4e171",
       "sha256": "f9e9afbbae37bed27f74f2218b30c88f81c79b43ddfa69900b4daddfa7c4e171"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Models/FXM_Bird.fbx",
+      "output": "res/world/models/coast-bird.fbx",
+      "source_sha256": "b5afb8464f08c2e351aa6e3bcd30f7e5ab451affaf46f4d90737f18723211287",
+      "sha256": "b5afb8464f08c2e351aa6e3bcd30f7e5ab451affaf46f4d90737f18723211287"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Models/SM_Fern_03_LODs.fbx",
+      "output": "res/world/models/coast-fern.fbx",
+      "source_sha256": "67b977752e603321f3e0320a24c67607e233e5023e95b36df6bb3227d0a2597f",
+      "sha256": "67b977752e603321f3e0320a24c67607e233e5023e95b36df6bb3227d0a2597f"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Models/SM_Rock_03_LODs.fbx",
+      "output": "res/world/models/coast-rock.fbx",
+      "source_sha256": "32af32028c4453d15653ee8b13dabbcd1733103fe1d7691c17aa62b5106b9cba",
+      "sha256": "32af32028c4453d15653ee8b13dabbcd1733103fe1d7691c17aa62b5106b9cba"
     },
     {
       "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
@@ -93,11 +170,60 @@
       "sha256": "5406a2f477c5420055e9c7e924248f77c233050f1f65e638a933c9d049f63d3e"
     },
     {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Models/Vegetation/Lotus_Group_1.fbx",
+      "output": "res/world/models/lotus.fbx",
+      "source_sha256": "3d19f94f6a25db0d0487dd02347ceca1698b9771ce75553bec7df3c4b810b5d8",
+      "sha256": "3d19f94f6a25db0d0487dd02347ceca1698b9771ce75553bec7df3c4b810b5d8"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Models/Vegetation/Flowers_2.fbx",
+      "output": "res/world/models/meadow-bloom.fbx",
+      "source_sha256": "f425cc044041ef57682dfb86c7e43db397dd632e3fc017a045d813b9858d423b",
+      "sha256": "f425cc044041ef57682dfb86c7e43db397dd632e3fc017a045d813b9858d423b"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Models/Vegetation/Bush_Small.fbx",
+      "output": "res/world/models/meadow-bush.fbx",
+      "source_sha256": "3c63d42f26b54c108be09ccf31997aa39a7be08fb59f58bc5bc947be39830f86",
+      "sha256": "3c63d42f26b54c108be09ccf31997aa39a7be08fb59f58bc5bc947be39830f86"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Models/Vegetation/Grass_3.fbx",
+      "output": "res/world/models/meadow-tall.fbx",
+      "source_sha256": "c7aec2980d1eaeeb01f48462eb104819f66f56a7312edbdda12aeaa1e677f284",
+      "sha256": "c7aec2980d1eaeeb01f48462eb104819f66f56a7312edbdda12aeaa1e677f284"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Models/Vegetation/Grass_1.fbx",
+      "output": "res/world/models/meadow-tuft.fbx",
+      "source_sha256": "55f4fe756838ed261dc7500bd591bc8d2dee4d6927d38088cb4f0e1280ce24f3",
+      "sha256": "55f4fe756838ed261dc7500bd591bc8d2dee4d6927d38088cb4f0e1280ce24f3"
+    },
+    {
       "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
       "source": "Assets/Synty/PolygonNatureBiomes/PNB_Meadow_Forest/Models/SM_Prop_Mushroom_Group_03.fbx",
       "output": "res/world/models/mushrooms.fbx",
       "source_sha256": "741c14d9e83da36481001b9ac3dda6456596ad4f6c9da373ff4eb06587777cd7",
       "sha256": "741c14d9e83da36481001b9ac3dda6456596ad4f6c9da373ff4eb06587777cd7"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Models/SM_CoconutPalm_03_LODs.fbx",
+      "output": "res/world/models/palm-coconut.fbx",
+      "source_sha256": "1fa322cbe6f185995d129d41a999220303c2e0a0ed76371cdbdf917c24731997",
+      "sha256": "1fa322cbe6f185995d129d41a999220303c2e0a0ed76371cdbdf917c24731997"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Models/SM_FanPalm_03_LODs.fbx",
+      "output": "res/world/models/palm-fan.fbx",
+      "source_sha256": "8fb4d7feefe2c6d8e627c9f2dc8f8677d6d372ec0ebd5ddb95d39ad68098afb0",
+      "sha256": "8fb4d7feefe2c6d8e627c9f2dc8f8677d6d372ec0ebd5ddb95d39ad68098afb0"
     },
     {
       "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
@@ -119,6 +245,27 @@
       "output": "res/world/models/roundrock.fbx",
       "source_sha256": "435d82d263c9045e8f826b181cbd72ab83dbe403a56ed1333cd5f8c2c3393563",
       "sha256": "435d82d263c9045e8f826b181cbd72ab83dbe403a56ed1333cd5f8c2c3393563"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Models/Environment/Arch_1.fbx",
+      "output": "res/world/models/ruin-arch.fbx",
+      "source_sha256": "ffc62cd2609c58c41586b9584f8f079474424fd2fd701af7a5f0be00fffe18c3",
+      "sha256": "ffc62cd2609c58c41586b9584f8f079474424fd2fd701af7a5f0be00fffe18c3"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Models/Environment/Column_2.fbx",
+      "output": "res/world/models/ruin-column.fbx",
+      "source_sha256": "bfd92811162da2bde4713112b876a20e6b211344927147eaafb6507a8d67f2eb",
+      "sha256": "bfd92811162da2bde4713112b876a20e6b211344927147eaafb6507a8d67f2eb"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Models/Environment/Shrine.fbx",
+      "output": "res/world/models/ruin-shrine.fbx",
+      "source_sha256": "8732a27dd6ce438b93fb7cddc2e7832422378e2bb138685cc78b2956f6210c18",
+      "sha256": "8732a27dd6ce438b93fb7cddc2e7832422378e2bb138685cc78b2956f6210c18"
     },
     {
       "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
@@ -177,6 +324,20 @@
       "sha256": "93d2dc9802604c7a88b28fcbddc040d50cbe49d7a1e63bb85888b8f42aacea37"
     },
     {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Models/Other/Waterfall.fbx",
+      "output": "res/world/models/waterfall.fbx",
+      "source_sha256": "d64e32f6914ff5bec015b7c50affc1df51e3ec14eb539e2f3602bfdede1faef0",
+      "sha256": "d64e32f6914ff5bec015b7c50affc1df51e3ec14eb539e2f3602bfdede1faef0"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Models/Environment/Bridge.fbx",
+      "output": "res/world/models/wood-bridge.fbx",
+      "source_sha256": "7df2486e0a33f7ee6c7adc0aeefccae305cf333d5f8d3e7bca980e9f4f22c16a",
+      "sha256": "7df2486e0a33f7ee6c7adc0aeefccae305cf333d5f8d3e7bca980e9f4f22c16a"
+    },
+    {
       "package": "external/unity/toon-rts/Toon RTS Units - Barbarians 1.1.unitypackage",
       "source": "Assets/Toon_RTS/Barbarians/animation/Worker/BRB_worker_wood_01_idle.FBX",
       "output": "res/world/models/worker-carry-idle.fbx",
@@ -233,32 +394,60 @@
       "sha256": "fd100d51ac683e842b973dd78ae6f835c6a1cf12ffebb0453a3b2d1f95cd5fe9"
     },
     {
-      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Textures/Environment/Chest_Albedo.png",
+      "output": "res/world/textures/cache-chest.png",
+      "source_sha256": "f0a39cbb94493c08aaa86a95c94b63069e7d84b4836c10e083d7172e111820f1",
+      "sha256": "1e0e462a674ad4d5c01f5cf585b643fb9050ee9a35fa50fee8bc3cfd8739c2fb"
+    },
+    {
+      "package": "external/unity/stylized/HIGHLANDS - Stylized Environment.unitypackage",
       "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Textures/Camp/Box_Albedo.png",
       "output": "res/world/textures/camp-box.png",
       "source_sha256": "b192d8a5949f9c6dae4fd86555e6553be0e5fb63a4c373337e8c7663db930370",
       "sha256": "b192d8a5949f9c6dae4fd86555e6553be0e5fb63a4c373337e8c7663db930370"
     },
     {
-      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "package": "external/unity/stylized/HIGHLANDS - Stylized Environment.unitypackage",
       "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Textures/Camp/Cart_Albedo.png",
       "output": "res/world/textures/camp-cart.png",
       "source_sha256": "14af7455fbd49f1158c7aae237f74706822d323b4cab0b69cacb03ce083e3ec9",
       "sha256": "14af7455fbd49f1158c7aae237f74706822d323b4cab0b69cacb03ce083e3ec9"
     },
     {
-      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "package": "external/unity/stylized/HIGHLANDS - Stylized Environment.unitypackage",
       "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Textures/Camp/Boiler_Bonfire_Albedo.png",
       "output": "res/world/textures/camp-fire.png",
       "source_sha256": "ae0e9accc1433ba3a71893f59066fc46bf5b705a9884e6b9a714df42f90f84d2",
       "sha256": "ae0e9accc1433ba3a71893f59066fc46bf5b705a9884e6b9a714df42f90f84d2"
     },
     {
-      "package": "external/unity/highlands/HIGHLANDS - Stylized Environment.unitypackage",
+      "package": "external/unity/stylized/HIGHLANDS - Stylized Environment.unitypackage",
       "source": "Assets/Raygeas/HIGHLANDS - Stylized Environment/Assets/Textures/Camp/Log_Albedo.png",
       "output": "res/world/textures/camp-log.png",
       "source_sha256": "ef232ef7b364e69c99b45789cf8967ca254f486c9c2c8865e36e8650c71e69a5",
       "sha256": "ef232ef7b364e69c99b45789cf8967ca254f486c9c2c8865e36e8650c71e69a5"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Textures/Fern/T_Fern_Albedo.png",
+      "output": "res/world/textures/coast-fern.png",
+      "source_sha256": "a3fbf818aa82da3543355849658b09e19f584008536202a50ff5cbe847f6ea9a",
+      "sha256": "833f09452955c797edf335d2c5539b08b4ede7f4053d2f48c75f551c11b96bfb"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Textures/Rock/T_Rock_Albedo.png",
+      "output": "res/world/textures/coast-rock.png",
+      "source_sha256": "2165fb1117295003e0444f1f35c9a7a0418817eba85e1644e3cc12131470dc11",
+      "sha256": "94b6fc3341209b372bf4cff3c3a9efebb6f0cd743a919e606fd0482c8d15bfd6"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Textures/FernTrunk/T_FernTrunk_Albedo.png",
+      "output": "res/world/textures/fern-trunk.png",
+      "source_sha256": "2e16d33f1549c1b4ce6738f54f25d4bc61865533019d926bd2576aa84fd6b082",
+      "sha256": "0e4a6ff24e4e6e42afcdacd13218ff4f035cfc88222b4301d66046f18896caed"
     },
     {
       "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
@@ -303,11 +492,116 @@
       "sha256": "e1f9b5e6b93b4030cd4a91a0cfb448f9d7e503d52d4d4a0736c2e09b2fb002e3"
     },
     {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Textures/Vegetation/Lotus_Albedo.png",
+      "output": "res/world/textures/lotus.png",
+      "source_sha256": "1dddcfdd97f8937838959c3bc46d46d10b924361d288d81b0f6d4626abd86aaf",
+      "sha256": "94c0ee27bea2e34545f1fdd13570ae662c481047a9284382f39a4e7536f2c562"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Textures/Vegetation/Flowers_2.png",
+      "output": "res/world/textures/meadow-bloom.png",
+      "source_sha256": "eff92d4400a9dc43d84224e48f6f7ced9b2d6c0472609fd4e34f644aeab8a105",
+      "sha256": "cc60efe3bc84210f19736385af0dfd904ade0e8bebc60b8bba1ef132152264d0"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Textures/Vegetation/Bush_Leaves.png",
+      "output": "res/world/textures/meadow-bush.png",
+      "source_sha256": "ad50dec910c9dd56a462583953de5ba3bf09cb64bd7ba4b3bd896117c5395dd1",
+      "sha256": "e7d20c71734a9ec8bbcbe5a738538249b184e45c6c9a4d34f8bb9bb6a6152b40"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Textures/Terrain/Grass_AlbedoSmoothness.png",
+      "output": "res/world/textures/meadow-ground.png",
+      "source_sha256": "5e5b20594dfd53db1c21a54fed28975da57e8a7bd11cb2432cb855bb6d272433",
+      "sha256": "af78fadc1272b7573bafdcf7bf28b19ecb0fcd11669a134d4fa753593c064553"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Textures/Terrain/GrassMud_AlbedoSmoothness.png",
+      "output": "res/world/textures/meadow-mud.png",
+      "source_sha256": "bc9d9dc83af2093b195222ea202257db444e8fe88cbf932d01a0cd031cf3e25b",
+      "sha256": "9ea8585aa88727dd9459b537992f0cd9a030243521711364cdd2a278a0560898"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Textures/Vegetation/Grass_3.png",
+      "output": "res/world/textures/meadow-tall.png",
+      "source_sha256": "1a1bc9828b267ac007994ea5dfa53dc1a7dfdf163e4d15b20806840c897cf187",
+      "sha256": "13011c9dccbc73b2870e0d3dc5301104ed2ee0be22f11ca385d2613a5c87c61e"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Textures/Vegetation/Grass_1.png",
+      "output": "res/world/textures/meadow-tuft.png",
+      "source_sha256": "a80049287a0c2723982f45254902e40182dfa1fe52f794a2a85dd0309f6c5b56",
+      "sha256": "20bdf44c7af81cc6c146ecfc512a2e427a2ade9a2a8b3d7ad67eb028a7a449f6"
+    },
+    {
       "package": "external/unity/synty/POLYGON Meadow Forest - Nature Biomes - Low Poly 3D Art by Synty v1.10.3.unitypackage",
       "source": "Assets/Synty/PolygonNatureBiomes/PNB_Meadow_Forest/Textures/PolygonNatureBiomes_Meadow_Texture_01.png",
       "output": "res/world/textures/palette.png",
       "source_sha256": "0d39f3950838eaec5833f2143ff8284daccc293bf3abc659721affb5d46a0d1a",
       "sha256": "0d39f3950838eaec5833f2143ff8284daccc293bf3abc659721affb5d46a0d1a"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Textures/CoconutPalm/T_CoconutPalmBranches_Albedo.png",
+      "output": "res/world/textures/palm-coconut.png",
+      "source_sha256": "02451af1195ce8606a2901083ff9e484d42a36ac390d82fd47861801c383af16",
+      "sha256": "8831859b445204abb9a611ea0f75646445beb83cb22a30a2af30b8aa06b42c7a"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Textures/FanPalm/T_FanPalm_Albedo.png",
+      "output": "res/world/textures/palm-fan.png",
+      "source_sha256": "b08630ef231972ccb8592f608fb582d65d36b1fd2859e415e488702c1eb7dc8d",
+      "sha256": "ee3a0c37f38d55e2bd514a7e65ca447ddf2257fac9223e03ff4fdb4dcc97f39c"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Textures/PalmTrunk/T_PalmTrunk_Albedo.png",
+      "output": "res/world/textures/palm-trunk.png",
+      "source_sha256": "56920ff65000043077e8e4c580396612f043440cd31a805bb036231f50101ffc",
+      "sha256": "f1d032c33e13d5b8dd323f3f6e94798ac978488c8b5c03ef24e06f4ec3a29f84"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Textures/Environment/Arch_Albedo.png",
+      "output": "res/world/textures/ruin-arch.png",
+      "source_sha256": "934d6e7df9581454f9b5a7ad10830feea565c8ed20565136ab946b82f82b06c7",
+      "sha256": "3972a603068432edc0aa067f62fea100b481b3c4ddb32f7a63ddc97e8de7b14a"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Textures/Environment/Column_1,2 Wall_Albedo.png",
+      "output": "res/world/textures/ruin-column.png",
+      "source_sha256": "ed3caeb25a486b38f34196690200534c9b7042c2cbda92aa0d3527bd11aa8165",
+      "sha256": "2ecb88d364211263b51f0e95de776c10cd511fb01dd0d369556c3bceaaaa688d"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Textures/Environment/Shrine_Albedo.png",
+      "output": "res/world/textures/ruin-shrine.png",
+      "source_sha256": "53a5f4fd39ae3c27286c24afbf5e1decba08b0b47f781f2024d4e5c3c8d80008",
+      "sha256": "769d5c2083803accf07b3ce2e9d195f4c79e751ec2248d9a888c6b07bf7aeb5b"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Textures/SandDryClean/T_SandDry_Albedo.png",
+      "output": "res/world/textures/sand-dry.png",
+      "source_sha256": "175fc95f7538d57f49be9db30565b2108c3e097877feae642c5e6239c8af713f",
+      "sha256": "7c8e698e271be5a38dc2da467a6e80b7c7f1fefd08d012bfa2fe4a17305961d8"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Textures/SandWet/T_SandWet_Albedo.png",
+      "output": "res/world/textures/sand-wet.png",
+      "source_sha256": "6a4523267c1e5af8937f55062c43c6b3f5f0448d551576610300ce1586adeefd",
+      "sha256": "3c855978106c246fc7a6d68c2b693a5975f0f8498922f81ab58b7476dcd7b396"
     },
     {
       "package": "external/unity/anime-fantasy/Anime Fantasy Pack 2 1.0.unitypackage",
@@ -329,6 +623,27 @@
       "output": "res/world/textures/traveller-hair.png",
       "source_sha256": "bb7bec2c538aacaa3c09055c094a36b035afe2cab3cfb79fd4037d1f6663dc25",
       "sha256": "c6a9c00db8bd7a817e0a6ffb2439feb79359a7409d429f41b354f646b2603e70"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Textures/Water/T_WaterFoam_AlbedoAlpha.png",
+      "output": "res/world/textures/water-foam.png",
+      "source_sha256": "be3ded61a547ea67aad9c2a964d28e467dc13a25209d8dcef740eaafa1465f6c",
+      "sha256": "08573f3a1f89b5ab5b7413d2117d3da01c1c20db94ac84d46e87e0886aed6af2"
+    },
+    {
+      "package": "external/unity/Caribbean Islands1.1.unitypackage",
+      "source": "Assets/PurpleSky/Caribbean Islands/Textures/Water/T_WaterWaves_Normal_A.png",
+      "output": "res/world/textures/water-normal.png",
+      "source_sha256": "87c07d6ab5a4b48ce14eaecf9c90f24377103771a4c23432971277eb3308e3a6",
+      "sha256": "9fe541e73c0604bb1a879f8bf454944e5af5de125e9867e0876742cd34213572"
+    },
+    {
+      "package": "external/unity/stylized/Grasslands - Stylized Nature Unity2022.unitypackage",
+      "source": "Assets/Raygeas/Grasslands - Stylized Nature/Assets/Textures/Environment/Bridge_Albedo.png",
+      "output": "res/world/textures/wood-bridge.png",
+      "source_sha256": "685d854aee37eafa0bfc0804de2f90ce7ea0d7aa39adaac655a741764f0dc048",
+      "sha256": "e6ec95bb65a11212002176f978fd574dde0f45359ce3378abbf92d0d07f76fea"
     },
     {
       "package": "external/unity/toon-rts/Toon RTS Units - Barbarians 1.1.unitypackage",

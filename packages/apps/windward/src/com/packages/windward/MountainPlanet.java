@@ -73,14 +73,17 @@ final class MountainPlanet {
         double lakeDistance=n.sub(CAMP_LAKE).length()*RADIUS/95;
         terrain-=42*Math.exp(-Math.pow(lakeDistance,4));
         double blend=MountainCamera.clamp((d-60)/50,0,1);blend=blend*blend*(3-2*blend);
-        return authored*(1-blend)+terrain*blend;
+        return PolarBiome.height(n,OceanBiome.height(n,ExpeditionBiome.inletHeight(x,z,authored*(1-blend)+terrain*blend)));
     }
     static double moisture(Vec n){return .5+.5*Math.sin(n.x*15+n.z*11+n.y*4);}
     static String region(double x,double z){
+        if(Math.hypot(x-ExpeditionBiome.RUIN_X,z-ExpeditionBiome.RUIN_Z)<10)return "草甸古迹";
+        if(Math.hypot(x-ExpeditionBiome.BRIDGE_X,z-ExpeditionBiome.BRIDGE_Z)<28)return "听泉溪谷";
         if(Math.hypot(x-MountainVillage.X,z-MountainVillage.Z)<20)return "风栖林村";
         double h=PlanetTerrain.ground(x,z);
-        if(h<WATER-.9)return "碧水湖域";
-        if(h<WATER+2.5)return "浅滩沙岸";
+        String polar=PolarBiome.region(normal(x,z),h);if(polar!=null)return polar;
+        if(h<WATER-.9)return OceanBiome.ocean(x,z)?(h<WATER-18?"远洋深海":"近岸浅海"):"碧水湖域";
+        if(h<WATER+2.5)return ExpeditionBiome.tropical(x,z)?"椰风浅岸":"浅滩沙岸";
         if(Math.hypot(x,z)<65)return "风塔山谷";
         if(Math.abs(normal(x,z).z)>.82)return "霜色高地";
         if(h>27)return "风蚀岩岭";

@@ -10,7 +10,8 @@ final class MountainJourney {
     double completedAt;
     double noticeUntil;
     String notice="";
-    void reset(){stage=1;runeRead=summit=treasure=complete=summaryOpen=villageFound=false;completedAt=0;noticeUntil=0;notice="";}
+    private boolean ruinsSeen,creekSeen,shoreSeen,oceanSeen;
+    void reset(){ruinsSeen=creekSeen=shoreSeen=oceanSeen=false;stage=1;runeRead=summit=treasure=complete=summaryOpen=villageFound=false;completedAt=0;noticeUntil=0;notice="";}
     boolean arrived(){return stage==ROUTE.length;}
     double targetX(){return ROUTE[Math.min(stage,ROUTE.length-1)][0];}
     double targetZ(){return ROUTE[Math.min(stage,ROUTE.length-1)][1];}
@@ -40,6 +41,10 @@ final class MountainJourney {
         return summit?"从岩台滑翔 · 寻找西北方的遗物":"沿山路前往"+NAMES[stage];
     }
     void update(MountainWorld w){
+        if(!oceanSeen&&OceanBiome.ocean(w.x,w.z)&&MountainWorld.ground(w.x,w.z)<MountainPlanet.WATER+2){oceanSeen=true;tell(w,"发现远洋海湾：游到开阔水面按 E 放下折叠艇，探索远方大陆与群岛。",8);}
+        if(!ruinsSeen&&Math.hypot(w.x-ExpeditionBiome.RUIN_X,w.z-ExpeditionBiome.RUIN_Z)<10){ruinsSeen=true;tell(w,"发现草甸古迹：石拱门后的神龛留下了通往溪谷的线索。",7);}
+        if(!creekSeen&&Math.hypot(w.x-ExpeditionBiome.BRIDGE_X,w.z-ExpeditionBiome.BRIDGE_Z)<17){creekSeen=true;tell(w,"发现听泉溪谷：木桥跨过溪水，瀑布声从西侧传来。",7);}
+        if(!shoreSeen&&MountainPlanet.distance(w.x,w.z,150,-130)<100&&ExpeditionBiome.material(w.x,w.z)==3){shoreSeen=true;tell(w,"发现椰风浅岸：棕榈林外是湖泊；继续向外探索，可以找到通往大洋的海湾。",7);}
         if(!villageFound&&w.grounded&&Math.hypot(w.x-MountainVillage.X,w.z-MountainVillage.Z)<18){
             villageFound=true;tell(w,"发现风栖林村：木料区的工人正在劳作，井水可以恢复体力。",7);
         }
@@ -54,6 +59,7 @@ final class MountainJourney {
     boolean nearRune(MountainWorld w){return w.grounded&&Math.hypot(w.x-w.rune.x,w.z-w.rune.z)<3;}
     void interact(MountainWorld w){
         if(w.paused)return;
+        if(Math.hypot(w.x-ExpeditionBiome.RUIN_X-6,w.z-ExpeditionBiome.RUIN_Z+6)<2.4){tell(w,"神龛石刻：向东北越过木桥，沿水声寻找椰林与湖泊。",7);return;}
         if(nearWell(w)){w.stamina=100;tell(w,"饮用清凉的井水，体力已恢复。",4);return;}
         if(nearCache(w)){if(!treasure){treasure=true;tell(w,"获得：风之印记。山谷隐藏的遗物已找到！",8);}return;}
         if(!nearRune(w))return;
