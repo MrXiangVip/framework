@@ -149,6 +149,30 @@ P50/P95/P99，以及累计帧数、超期帧数和跳过节拍数。空闲期不
 Handler 的 `sendMessageAtTime` 现在接收 `System.nanoTime() / 1_000_000L`
 基准的绝对毫秒时间，`sendMessageDelayed` 接收相对延时；消息按到期时间稳定排序。
 
+Toast：在 Activity 的 UI 主线程调用：
+
+```java
+import com.android.widget.Toast;
+
+Toast.makeText(this, "保存成功", Toast.LENGTH_SHORT).show();
+// 也支持 R.string.message；保存返回的 Toast 实例可调用 cancel()。
+```
+
+`LENGTH_SHORT` 显示 2 秒，`LENGTH_LONG` 显示 3.5 秒。同一窗口的新提示替换旧提示并重新计时，
+旧实例的 `cancel()` 不影响新提示。提示在窗口底部居中绘制，不获取焦点、不拦截输入；
+长文本自动换行，最多四行（小窗口进一步限制），超出内容省略。Activity 销毁时清除提示和延时消息。
+当前是窗口内提示，不支持后台跨应用显示、系统级队列、自定义 View 或动画；
+`makeText` 接收 Activity，`show/cancel` 必须在主 UI Looper 线程调用。
+
+Toast 无窗口测试（使用下方命令编译框架时，加上 `tests/com/android/os/ToastTest.java`）：
+
+```bash
+python3 base/tools/install_fonts.py --classes /tmp/framework-frame-tests
+java -Djava.awt.headless=true -cp '/tmp/framework-frame-tests:libs/*' com.android.os.ToastTest
+```
+
+测试使用实际延时队列和软件绘制，生成 `/tmp/framework-toast.png` 供检查。
+
 帧时钟与延时队列无窗口测试：
 
 ```bash

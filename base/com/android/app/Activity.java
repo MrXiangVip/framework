@@ -122,6 +122,8 @@ public class Activity extends ContextThemeWrapper implements Window.Callback {
                 try { if (mFragments != null) mFragments.dispatchDestroy(); }
                 finally { onDestroy(); }
             } finally {
+                if (mWindow != null && mWindow.getDecorView() instanceof com.android.policy.DecorView)
+                    ((com.android.policy.DecorView) mWindow.getDecorView()).clearToast();
                 if (mWindow != null) mWindow.setCallback(null);
                 mDecor = null;
                 if (mMainThread != null) mMainThread.onActivityDestroyed(this);
