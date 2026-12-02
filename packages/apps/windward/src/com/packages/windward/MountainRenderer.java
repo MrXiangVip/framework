@@ -29,6 +29,8 @@ final class MountainRenderer implements AutoCloseable {
     private PlanetTerrain.Tile terrainAnchor;
     private final java.util.Map<PlanetTerrain.Tile,int[]> waterLists=new java.util.LinkedHashMap<>();
     private final MountainWildlife wildlife=new MountainWildlife();
+    private final MountainFireflies fireflies=new MountainFireflies();
+    boolean firefliesEnabled=true;
     int terrainSize(){return terrain.size();}
     int sceneSize(){return scene.size()+terrain.size();}
     private static void surface(double x,double z){glMultMatrixd(MountainPlanet.frame(x,z).surface(x,z));}
@@ -114,6 +116,13 @@ final class MountainRenderer implements AutoCloseable {
         MountainPlanet.Vec sun=DayNight.sun(w.time);
         glLightfv(GL_LIGHT0,GL_POSITION,new float[]{(float)sun.x,(float)sun.y,(float)sun.z,0});
         long begin=profile?stage():0;
+        streamTerrain(w);
+        java.util.List<MountainFireflies.Sample> glow=new java.util.ArrayList<>();
+        if(firefliesEnabled&&!camera.globe)for(MountainFireflies.Spawn spawn:fireflies.active()){
+            MountainFireflies.Sample sample=MountainFireflies.sample(spawn,w.time);
+            if(sample.brightness>.001)glow.add(sample);
+        }
+        fireflyLights(w,glow);
         campLight(w);
         drawScene(w,camera);
         drawWater(w,camera);
@@ -142,6 +151,7 @@ final class MountainRenderer implements AutoCloseable {
             glPushMatrix();surface(other.x,other.z);contactShadow(other);if(other.boat.active)boat(other);art.character(other);glPopMatrix();
         }
         art.handX=handX;art.handY=handY;art.handZ=handZ;
+        drawFireflies(glow);
         glReadPixels(0,0,WIDTH,HEIGHT,GL_BGRA,GL_UNSIGNED_INT_8_8_8_8_REV,pixels);
         if(profile){readMs=elapsed(begin);begin=System.nanoTime();}
         BufferedImage image=new BufferedImage(WIDTH,HEIGHT,BufferedImage.TYPE_INT_RGB);
@@ -283,6 +293,7 @@ final class MountainRenderer implements AutoCloseable {
             if(tile.level==PlanetTerrain.DEPTH)cacheWater(tile);
         }
         wildlife.update(wanted,anchor);
+        fireflies.update(wanted,MountainPlanet.longitude(n),MountainPlanet.latitude(n));
         terrainAnchor=anchor;
     }
     private void clearWater(){for(int[] ids:waterLists.values())for(int id:ids)glDeleteLists(id,1);waterLists.clear();}
@@ -540,6 +551,48 @@ final class MountainRenderer implements AutoCloseable {
         }
         MountainPlanet.Vec p=detail==0?v.point:v.point.unit().mul(v.point.length()+.035);
         glVertex3d(p.x,p.y,p.z);
+    }
+    private static void fireflyLights(MountainWorld w,java.util.List<MountainFireflies.Sample> samples){
+        MountainPlanet.Vec player=MountainPlanet.position(w.x,w.y,w.z);
+        java.util.List<MountainFireflies.Sample> nearest=new java.util.ArrayList<>(samples);
+        nearest.sort(java.util.Comparator.comparingDouble(s->s.position.sub(player).length()));
+        for(int i=0;i<4;i++){
+            int light=GL_LIGHT2+i;
+            if(i>=nearest.size()){glDisable(light);continue;}
+            MountainFireflies.Sample s=nearest.get(i);
+            double distance=s.position.sub(player).length();
+            if(distance>=22){glDisable(light);continue;}
+            float power=(float)(s.brightness*(1-PolarBiome.smooth((distance-16)/6))*.85);
+            glEnable(light);
+            glLightfv(light,GL_POSITION,new float[]{(float)s.position.x,(float)s.position.y,(float)s.position.z,1});
+            glLightfv(light,GL_DIFFUSE,new float[]{.62f*power,power,.16f*power,1});
+            glLightf(light,GL_CONSTANT_ATTENUATION,1);
+            glLightf(light,GL_LINEAR_ATTENUATION,.35f);
+            glLightf(light,GL_QUADRATIC_ATTENUATION,.22f);
+        }
+    }
+    private static void drawFireflies(java.util.List<MountainFireflies.Sample> samples){
+        if(samples.isEmpty())return;
+        double[] matrix=new double[16];glGetDoublev(GL_MODELVIEW_MATRIX,matrix);
+        glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_CURRENT_BIT);
+        glDisable(GL_LIGHTING);glDisable(GL_TEXTURE_2D);glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE);glDepthMask(false);
+        // World-space camera-facing fans, depth-tested against all opaque scenery.
+        for(MountainFireflies.Sample s:samples)for(int layer=0;layer<2;layer++){
+            double radius=layer==0?.34:.065;
+            glBegin(GL_TRIANGLE_FAN);
+            glColor4d(.78,1,.28,s.brightness*(layer==0?.28:.95));
+            glVertex3d(s.position.x,s.position.y,s.position.z);
+            glColor4d(.5,.9,.12,0);
+            for(int i=0;i<=16;i++){
+                double a=i*Math.PI/8,dx=Math.cos(a)*radius,dy=Math.sin(a)*radius;
+                glVertex3d(s.position.x+matrix[0]*dx+matrix[1]*dy,
+                        s.position.y+matrix[4]*dx+matrix[5]*dy,
+                        s.position.z+matrix[8]*dx+matrix[9]*dy);
+            }
+            glEnd();
+        }
+        glPopAttrib();
     }
     private static void campLight(MountainWorld w){
         if(MountainPlanet.distance(w.x,w.z,MountainCamp.FIRE_X,MountainCamp.FIRE_Z)>30){glDisable(GL_LIGHT1);return;}

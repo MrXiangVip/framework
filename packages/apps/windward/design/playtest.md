@@ -197,3 +197,10 @@ PuzzleTest 包含从真实营地坐标步行、实战击败守卫、走到石轨
 - 完整 `run-tests.sh` 退出 0，日志 `/tmp/windward-biomes-regression.log`；覆盖原有玩法、32 视角剔除像素一致性、资源清单、六个新增场景和真实 X11 窗口。llvmpipe 900×600 绘制/读回中位 50.16ms、P95 56.09ms，仅代表本机软件渲染测试。
 - 验证真实桥板支撑与缝隙、完整过桥、栏杆、拱门开口、三组种子的湖岸落点、不同地面音效、暂停静止和动画推进。额外扫描 64 组地形相位，最近湖心均有水，湖岸均能放置资源。
 - 检查截图后修正了山谷误铺沙地、坡地立柱与拱体衔接、瀑布透明裁切/朝向，并针对最终 APK 复测六个场景的完整/剔除画面一致性与好友访问。新增图见 `grasslands.png`、`ruins.png`、`creek-bridge.png`、`tropical-shore.png`、`waterfall.png`、`relic-chest.png`（均在 `out/windward-tests/`）。
+
+### 夜间萤火虫（2026-12-01）
+
+- 新增按当地暮色渐显的萤火虫群，覆盖营地、村庄、古迹、溪谷与外围适宜陆地；低空飞舞、明灭及位置由星球种子和模拟时间决定，附近最多 96 个生成点。
+- 加法光晕保留深度测试；最近最多四个局部光源实际提亮地面与角色，白天和俯瞰关闭，不新增素材或存档字段。
+- `bash packages/apps/windward/tests/run-tests.sh` 退出 0，日志 `/tmp/windward-fireflies-regression.log`。新测试覆盖生成/栖息地、昼夜、暂停像素稳定、光源清理、裁剪一致与 GL 状态；原有玩法、32 视角裁剪、资源来源、音频退出、海洋及隔离 APK/X11 窗口回归通过。
+- 已检查 `fireflies-night-before.png` 与 `fireflies-night.png`：黄绿色光点可见，营地道路和草地出现柔和局部提亮。APK 已重新构建。真实桌面连续游玩与目标硬件夜间性能尚未人工验收；本次通用 llvmpipe 离屏场景数字不作为萤火虫夜间性能指标。
