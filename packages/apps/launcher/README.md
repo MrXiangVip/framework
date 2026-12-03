@@ -36,6 +36,23 @@ and icons are loaded once, and only visible pages are drawn. Vertical drags and 
 pointers do not change pages or launch an app. Normal taps still launch apps.
 The previous/next buttons and page indicator remain available.
 
+Right-click an icon to open a compact floating menu beside it. The menu stays
+inside the window and closes when clicking outside or pressing Escape.
+Choosing 删除 or 停用 opens a centered confirmation dialog. User installations can be
+deleted after confirmation; ordinary system applications can be disabled.
+HOME, privileged and core packages are protected by the service. Installation
+files and application data are retained when disabling; deletion retains app data.
+Use the bottom **已停用应用** button to re-enable applications, or **刷新** to
+reload the registered desktop entries. Ordinary builds under `out/system/app`
+are system applications and therefore offer disable, not delete.
+
+See [package management](../../../doc/PACKAGE_REMOVAL.md) for persistence,
+recovery, installation paths and limitations. Management and native input tests:
+
+```bash
+bash tests/run-package-removal-tests.sh --native
+```
+
 Run gesture regression checks with:
 
 ```bash

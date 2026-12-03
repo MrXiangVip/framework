@@ -20,7 +20,7 @@ public class ZygoteServer {
         if (mServerSocket == null) {
             int port = Integer.getInteger("framework.zygote.port", 10000);
             try {
-                mServerSocket = new ServerSocket(port);
+                mServerSocket = new ServerSocket(port, 50, java.net.InetAddress.getLoopbackAddress());
                 // Confirm binding completed; the preceding log only marks the start of registration.
                 Log.d("Zygote socket listening on port " + mServerSocket.getLocalPort());
             } catch (IOException e) {
@@ -43,10 +43,18 @@ public class ZygoteServer {
                 try (Socket client = mServerSocket.accept()) {
                     DataOutputStream output = new DataOutputStream(client.getOutputStream());
                     try {
-                        ApplicationStartInfo info = ApplicationStartInfo.readFrom(
-                                new DataInputStream(client.getInputStream()));
+                        client.setSoTimeout(5000);
+                        DataInputStream input = new DataInputStream(client.getInputStream());
+                        int operation = input.readInt();
+                        if (operation == -2) {
+                            processes.stopPackage(input.readUTF());
+                            output.writeInt(0);
+                            output.flush();
+                            continue;
+                        }
+                        ApplicationStartInfo info = ApplicationStartInfo.readFrom(input, operation);
                         Log.d("Zygote spawn " + info.activityName + " apk=" + info.apkPath);
-                        int pid = processes.start("com.android.app.ActivityThread", info.toArgs());
+                        int pid = processes.startApplication(info);
                         output.writeInt(pid);
                     } catch (IOException | IllegalArgumentException e) {
                         Log.w("Zygote spawn failed: " + e);

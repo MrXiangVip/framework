@@ -5,6 +5,7 @@ import com.android.graphics.Canvas;
 import com.android.pm.LauncherActivityInfo;
 import com.android.util.Log;
 import com.android.view.View;
+import com.android.view.MotionEvent;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import java.util.zip.ZipEntry;
@@ -30,6 +31,25 @@ final class AppIconView extends View {
                 try (InputStream input = apk.getInputStream(entry)) { image = ImageIO.read(input); }
             } catch (Exception e) { Log.w("Cannot load icon for " + info.packageName + ": " + e.getMessage()); }
         }
+    }
+
+    private Runnable contextMenu;
+    private boolean rightPressed;
+    void onContextMenu(Runnable action) { contextMenu = action; }
+
+    @Override protected boolean onTouchEvent(MotionEvent event) {
+        if (event.getAction() == MotionEvent.ACTION_CANCEL) rightPressed = false;
+        if (event.getButton() == 3 && contextMenu != null) {
+            if (event.getAction() == MotionEvent.ACTION_DOWN) rightPressed = true;
+            if (event.getAction() == MotionEvent.ACTION_UP) {
+                boolean show = rightPressed && event.getX() >= 0 && event.getY() >= 0
+                        && event.getX() < getWidth() && event.getY() < getHeight();
+                rightPressed = false;
+                if (show) contextMenu.run();
+            }
+            return true;
+        }
+        return super.onTouchEvent(event);
     }
 
     @Override protected void onMeasure(int widthSpec, int heightSpec) {

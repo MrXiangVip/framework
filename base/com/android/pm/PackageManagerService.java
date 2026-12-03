@@ -9,7 +9,7 @@ import java.util.concurrent.Executors;
 
 /**
  * AOSP-style boot scanning for this desktop framework.
- * No Binder, signature verification, dex loading, persistent settings or multi-user installation.
+ * No Binder, signature verification, dex loading or multi-user installation.
  */
 public class PackageManagerService implements PackageSender {
     private static final String TAG = "PackageManagerService. ";
@@ -27,6 +27,8 @@ public class PackageManagerService implements PackageSender {
     private final List<ScanPartition> mDirsToScanAsSystem = new ArrayList<>();
     private final boolean mOnlyCore;
     private final File mRoot;
+    private final PackageState mState;
+    private final Set<String> mChanging = new HashSet<>();
 
     public static PackageManagerService main(Context context, Installer installer,
                                               boolean factoryTest, boolean onlyCore) {
@@ -41,6 +43,8 @@ public class PackageManagerService implements PackageSender {
     public PackageManagerService(File root, boolean onlyCore, boolean factoryTest) {
         mRoot = Objects.requireNonNull(root, "root").getAbsoluteFile();
         mOnlyCore = onlyCore;
+        try { mState = new PackageState(mRoot); }
+        catch (java.io.IOException e) { throw new IllegalStateException("Cannot load package state", e); }
         // factoryTest is retained for source compatibility; factory mode has no model here.
         for (String partition : Arrays.asList("system", "vendor", "odm", "oem", "product", "system_ext")) {
             mDirsToScanAsSystem.add(new ScanPartition(new File(mRoot, partition)));
@@ -164,6 +168,7 @@ public class PackageManagerService implements PackageSender {
     public ParsedPackage getPackageForActivity(String activityName) {
         synchronized (mLock) {
             for (PackageSetting setting : mPackages.values()) {
+                if (!available(setting)) continue;
                 for (ParsedPackage.ActivityInfo activity : setting.pkg.getActivities()) {
                     if (activity.isEnabled() && activity.getName().equals(activityName)) {
                         return setting.pkg;
@@ -209,6 +214,7 @@ public class PackageManagerService implements PackageSender {
         synchronized (mLock) {
             List<ParsedPackage.ActivityInfo> result = new ArrayList<>();
             for (PackageSetting setting : mPackages.values()) {
+                if (!available(setting)) continue;
                 for (ParsedPackage.ActivityInfo activity : setting.pkg.getActivities()) {
                     if (activity.matches(action, category)) result.add(activity);
                 }
@@ -221,27 +227,81 @@ public class PackageManagerService implements PackageSender {
     /** Desktop entries are declared components, never inferred from directory or class names. */
     public List<LauncherActivityInfo> getLauncherActivities() {
         synchronized (mLock) {
-            List<LauncherActivityInfo> result = new ArrayList<>();
-            for (PackageSetting setting : mPackages.values()) {
-                ParsedPackage pkg = setting.pkg;
-                if (pkg.getBaseApkPath() == null) continue;
-                for (ParsedPackage.ActivityInfo activity : pkg.getActivities()) {
-                    if (activity.matches(ACTION_MAIN, CATEGORY_LAUNCHER)
-                            && !activity.matches(ACTION_MAIN, CATEGORY_HOME)) {
-                        result.add(new LauncherActivityInfo(pkg.getPackageName(), activity.getName(),
-                                activity.getLabel(), activity.getIconPath(), pkg.getBaseApkPath().getAbsolutePath()));
-                    }
+            return launcherEntries(false);
+        }
+    }
+
+    public List<LauncherActivityInfo> getDisabledApplications() {
+        synchronized (mLock) { return launcherEntries(true); }
+    }
+
+    private List<LauncherActivityInfo> launcherEntries(boolean disabled) {
+        List<LauncherActivityInfo> result = new ArrayList<>();
+        for (PackageSetting setting : mPackages.values()) {
+            if (mChanging.contains(setting.pkg.getPackageName())
+                    || mState.disabled(setting.pkg.getPackageName()) != disabled) continue;
+            ParsedPackage pkg = setting.pkg;
+            if (pkg.getBaseApkPath() == null) continue;
+            for (ParsedPackage.ActivityInfo activity : pkg.getActivities()) {
+                if (activity.matches(ACTION_MAIN, CATEGORY_LAUNCHER)
+                        && !activity.matches(ACTION_MAIN, CATEGORY_HOME)) {
+                    result.add(new LauncherActivityInfo(pkg.getPackageName(), activity.getName(),
+                            activity.getLabel(), activity.getIconPath(), pkg.getBaseApkPath().getAbsolutePath(),
+                            (setting.scanFlags & SCAN_AS_SYSTEM) != 0, protectedPackage(setting)));
                 }
             }
-            result.sort(Comparator.comparing((LauncherActivityInfo entry) -> entry.packageName)
-                    .thenComparing(entry -> entry.activityName));
-            return Collections.unmodifiableList(result);
         }
+        result.sort(Comparator.comparing((LauncherActivityInfo entry) -> entry.packageName)
+                .thenComparing(entry -> entry.activityName));
+        return Collections.unmodifiableList(result);
     }
 
     public ParsedPackage.ActivityInfo resolveHomeActivity() {
         List<ParsedPackage.ActivityInfo> homes = queryIntentActivities(ACTION_MAIN, CATEGORY_HOME);
         return homes.isEmpty() ? null : homes.get(0);
+    }
+
+    private boolean available(PackageSetting setting) {
+        String name = setting.pkg.getPackageName();
+        return !mState.disabled(name) && !mChanging.contains(name);
+    }
+
+    private boolean protectedPackage(PackageSetting setting) {
+        if (setting.pkg.isCoreApp() || (setting.scanFlags & SCAN_AS_PRIVILEGED) != 0) return true;
+        for (ParsedPackage.ActivityInfo activity : setting.pkg.getActivities())
+            for (ParsedPackage.IntentInfo filter : activity.getIntentFilters())
+                if (filter.getActions().contains(ACTION_MAIN) && filter.getCategories().contains(CATEGORY_HOME)) return true;
+        return false;
+    }
+
+    public interface PackageStopper { void stop(String packageName); }
+
+    /** Serialize with scans; hide changing packages from every launch resolution path. */
+    public void changeApplication(String packageName, String action, PackageStopper stopper) {
+        Objects.requireNonNull(packageName, "packageName");
+        if (!Arrays.asList("delete", "disable", "enable").contains(action))
+            throw new IllegalArgumentException("Unsupported application action");
+        synchronized (mScanLock) {
+            synchronized (mLock) {
+                PackageSetting setting = mPackages.get(packageName);
+                if (setting == null) throw new IllegalArgumentException("Application is not installed");
+                if (protectedPackage(setting)) throw new IllegalArgumentException("This system component is protected");
+                boolean system = (setting.scanFlags & SCAN_AS_SYSTEM) != 0;
+                if (action.equals("delete") && system) throw new IllegalArgumentException("System applications can only be disabled");
+                if (action.equals("disable") && !system) throw new IllegalArgumentException("Use delete for user applications");
+                try {
+                    java.nio.file.Path path = action.equals("delete") ? mState.userPath(setting.pkg.getCodePath()) : null;
+                    mChanging.add(packageName);
+                    if (!action.equals("enable")) stopper.stop(packageName);
+                    if (action.equals("delete")) {
+                        mState.remove(packageName, path);
+                        mPackages.remove(packageName);
+                    } else mState.enabled(packageName, action.equals("enable"));
+                } catch (java.io.IOException e) {
+                    throw new IllegalStateException("Application change failed: " + e.getMessage(), e);
+                } finally { mChanging.remove(packageName); }
+            }
+        }
     }
 
     public Map<File, String> getScanErrors() {

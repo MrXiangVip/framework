@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** Fresh JVM processes for desktop HotSpot, which cannot resume Java safely after raw fork. */
 public final class DesktopProcess implements AutoCloseable {
-    private final Set<java.lang.Process> children = ConcurrentHashMap.newKeySet();
+    private final Map<java.lang.Process, String> children = new ConcurrentHashMap<>();
     private boolean closed;
 
     public DesktopProcess() {
@@ -18,6 +18,14 @@ public final class DesktopProcess implements AutoCloseable {
     }
 
     public synchronized int start(String mainClass, String... args) throws IOException {
+        return startOwned("", mainClass, args);
+    }
+
+    public synchronized int startApplication(ApplicationStartInfo info) throws IOException {
+        return startOwned(info.packageName, "com.android.app.ActivityThread", info.toArgs());
+    }
+
+    private int startOwned(String owner, String mainClass, String... args) throws IOException {
         if (closed) throw new IOException("Process launcher is closed");
         List<String> command = new ArrayList<>();
         File bin = new File(System.getProperty("java.home"), "bin");
@@ -49,7 +57,7 @@ public final class DesktopProcess implements AutoCloseable {
             child.destroyForcibly();
             throw new IOException("Cannot obtain PID of " + mainClass, e);
         }
-        children.add(child);
+        children.put(child, owner);
         Thread reaper = new Thread(() -> {
             try {
                 int code = child.waitFor();
@@ -90,9 +98,36 @@ public final class DesktopProcess implements AutoCloseable {
         return (int) pid;
     }
 
+    /** Only owned process objects are used; never accepts a client-supplied PID. */
+    public synchronized void stopPackage(String packageName) throws IOException {
+        if (packageName == null || packageName.isEmpty()) throw new IOException("Missing package name");
+        List<java.lang.Process> targets = new ArrayList<>();
+        for (Map.Entry<java.lang.Process, String> entry : children.entrySet())
+            if (packageName.equals(entry.getValue())) targets.add(entry.getKey());
+        for (java.lang.Process child : targets) child.destroy();
+        awaitExit(targets, 2000);
+        for (java.lang.Process child : targets) if (child.isAlive()) child.destroyForcibly();
+        awaitExit(targets, 2000);
+        for (java.lang.Process child : targets)
+            if (child.isAlive()) throw new IOException("Application process did not exit: " + packageName);
+    }
+
+    private static void awaitExit(List<java.lang.Process> targets, long millis) throws IOException {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(millis);
+        try {
+            for (java.lang.Process child : targets) {
+                long left = deadline - System.nanoTime();
+                if (left > 0) child.waitFor(left, java.util.concurrent.TimeUnit.NANOSECONDS);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted while stopping application", e);
+        }
+    }
+
     @Override public synchronized void close() {
         closed = true;
-        for (java.lang.Process child : children) child.destroy();
+        for (java.lang.Process child : children.keySet()) child.destroy();
         children.clear();
     }
 }

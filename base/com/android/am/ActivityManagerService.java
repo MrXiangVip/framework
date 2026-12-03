@@ -51,6 +51,13 @@ public class ActivityManagerService  implements AutoCloseable{
                         output.writeInt(0);
                         output.writeInt(entries.size());
                         for (com.android.pm.LauncherActivityInfo entry : entries) entry.writeTo(output);
+                    } else if (operation == 3) {
+                        changeApplication(input.readUTF(), input.readUTF());
+                        output.writeInt(0);
+                    } else if (operation == 4) {
+                        java.util.List<com.android.pm.LauncherActivityInfo> entries = mPackageManagerService.getDisabledApplications();
+                        output.writeInt(0); output.writeInt(entries.size());
+                        for (com.android.pm.LauncherActivityInfo entry : entries) entry.writeTo(output);
                     } else throw new IOException("Unsupported ActivityManager protocol");
                 } catch (IOException | RuntimeException e) {
                     output.writeInt(1);
@@ -91,7 +98,7 @@ public class ActivityManagerService  implements AutoCloseable{
         startActivity(home.getName());
         return true;
     }
-    public final int startActivity( String callingPackageClass ){
+    public final synchronized int startActivity( String callingPackageClass ){
         Log.d("ActivityManagerService startActivity "+callingPackageClass);
         startProcessLocked( callingPackageClass );
         return 0;
@@ -106,6 +113,12 @@ public class ActivityManagerService  implements AutoCloseable{
     public java.util.List<com.android.pm.LauncherActivityInfo> getLauncherActivities() {
         if (mPackageManagerService == null) throw new IllegalStateException("PackageManagerService is not initialized");
         return mPackageManagerService.getLauncherActivities();
+    }
+
+    public synchronized void changeApplication(String packageName, String action) {
+        if (mPackageManagerService == null) throw new IllegalStateException("Package manager is not initialized");
+        mPackageManagerService.changeApplication(packageName, action,
+                name -> Process.zygoteProcess.stopPackage(name));
     }
 
     public ApplicationStartInfo getApplicationStartInfo(String activityName) {

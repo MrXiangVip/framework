@@ -33,9 +33,28 @@ public class ZygoteProcess {
         mSecondarySocket = secondarySocket;
     }
 
+    public void stopPackage(String packageName) {
+        if ("fork".equals(System.getProperty("framework.process.mode", "spawn")))
+            throw new IllegalStateException("Package management requires spawn mode");
+        synchronized (mLock) {
+            try (Socket socket = new Socket()) {
+                socket.connect(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(),
+                        Integer.getInteger("framework.zygote.port", 10000)), 3000);
+                socket.setSoTimeout(7000);
+                DataOutputStream output = new DataOutputStream(socket.getOutputStream());
+                output.writeInt(-2); output.writeUTF(packageName); output.flush();
+                if (new DataInputStream(socket.getInputStream()).readInt() != 0)
+                    throw new IOException("Application processes could not be stopped");
+            } catch (IOException e) { throw new IllegalStateException("Cannot stop " + packageName, e); }
+        }
+    }
+
     public final ProcessStartResult start(ApplicationStartInfo info) {
         synchronized (mLock) {
-            try (Socket socket = new Socket("localhost", Integer.getInteger("framework.zygote.port", 10000))) {
+            try (Socket socket = new Socket()) {
+                socket.connect(new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(),
+                        Integer.getInteger("framework.zygote.port", 10000)), 3000);
+                socket.setSoTimeout(7000);
                 DataOutputStream output = new DataOutputStream(socket.getOutputStream());
                 info.writeTo(output);
                 output.flush();

@@ -43,7 +43,11 @@ public final class ApplicationStartInfo {
     }
 
     public static ApplicationStartInfo readFrom(DataInput input) throws IOException {
-        if (input.readInt() != PROTOCOL_VERSION) throw new IOException("Unsupported launch protocol");
+        return readFrom(input, input.readInt());
+    }
+
+    public static ApplicationStartInfo readFrom(DataInput input, int version) throws IOException {
+        if (version != PROTOCOL_VERSION) throw new IOException("Unsupported launch protocol");
         try {
             return new ApplicationStartInfo(input.readUTF(), input.readUTF(), input.readUTF());
         } catch (IllegalArgumentException e) {

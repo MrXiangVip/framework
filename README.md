@@ -38,6 +38,10 @@ xshx@xshx:~/IdeaProjects/framework$ ./build.sh
 
 都能分别进入应用
 
+Launcher 支持右键删除用户应用、停用普通系统应用，并可从底部“已停用应用”重新启用。
+HOME、特权和核心应用受保护。默认构建到 `out/system/app` 的应用提供停用；
+用户删除仅处理 `data/app` 下的安装包，保留应用数据。详见[应用删除与停用](doc/PACKAGE_REMOVAL.md)。
+
 Browser: [build and usage](packages/apps/browser/README.md)
 
 风起山野：[明亮卡通 3D 山野冒险，目前为第三人称跑跳与山地镜头原型](packages/apps/windward/README.md)。
