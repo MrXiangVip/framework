@@ -26,6 +26,7 @@ public abstract  class Window {
         mAttributes.x = attrs.x;
         mAttributes.y = attrs.y;
         mAttributes.gravity = attrs.gravity;
+        mAttributes.fullscreen = attrs.fullscreen;
         mAttributes.setTitle(attrs.getTitle());
         if (mCallback != null) mCallback.onWindowAttributesChanged(mAttributes);
     }
@@ -36,6 +37,10 @@ public abstract  class Window {
             throw new IllegalArgumentException("Invalid window dimension");
         mAttributes.width = width;
         mAttributes.height = height;
+        if (mCallback != null) mCallback.onWindowAttributesChanged(mAttributes);
+    }
+    public void setFullscreen(boolean fullscreen) {
+        mAttributes.fullscreen = fullscreen;
         if (mCallback != null) mCallback.onWindowAttributesChanged(mAttributes);
     }
     private String TAG="Window.";

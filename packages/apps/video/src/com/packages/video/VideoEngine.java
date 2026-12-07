@@ -18,9 +18,10 @@ public final class VideoEngine implements AutoCloseable {
         public final Path file;
         public final int width, height, videoStream;
         public final boolean audio;
+        public final double fps;
         public final double duration;
-        Media(Path file, int width, int height, int stream, double duration, boolean audio) {
-            this.file = file; this.width = width; this.height = height; videoStream = stream; this.duration = duration; this.audio = audio;
+        Media(Path file, int width, int height, int stream, double duration, boolean audio, double fps) {
+            this.file = file; this.width = width; this.height = height; videoStream = stream; this.duration = duration; this.audio = audio; this.fps = fps;
         }
     }
     private volatile Media media;
@@ -30,6 +31,24 @@ public final class VideoEngine implements AutoCloseable {
     private volatile int volume = 80;
     private volatile boolean muted;
     private volatile Session session;
+    private volatile int renderWidth = 1280, renderHeight = 720;
+    private long renderChanged;
+    public synchronized void setRenderSize(int width, int height) {
+        width = Math.max(2, width); height = Math.max(2, height);
+        if (width != renderWidth || height != renderHeight) { renderWidth = width; renderHeight = height; renderChanged = System.nanoTime(); }
+    }
+    public synchronized void updateRenderSize() {
+        if (session == null || media == null || renderChanged == 0 || System.nanoTime() - renderChanged < TimeUnit.MILLISECONDS.toNanos(750)) return;
+        renderChanged = 0;
+        int[] target = outputSize(media, renderWidth, renderHeight);
+        if (target[0] == session.size[0] && target[1] == session.size[1]) return;
+        boolean paused = session.paused; double seconds = position;
+        stopSession(); start(seconds, paused);
+    }
+    static int[] outputSize(Media source, int width, int height) {
+        double scale = Math.min(1, Math.min((double) Math.min(1920, width) / source.width, (double) Math.min(1080, height) / source.height));
+        return new int[]{Math.max(2, (int) (source.width * scale) / 2 * 2), Math.max(2, (int) (source.height * scale) / 2 * 2)};
+    }
 
     public Media getMedia() { return media; }
     public BufferedImage getFrame() { return frame; }
@@ -41,7 +60,8 @@ public final class VideoEngine implements AutoCloseable {
     public boolean isMuted() { return muted; }
     public void setVolume(int volume) { this.volume = Math.max(0, Math.min(100, volume)); }
     public void setMuted(boolean muted) { this.muted = muted; }
-    public synchronized void open(Media next) { stopSession(); media = next; frame = null; position = 0; start(0, false); }
+    public synchronized void open(Media next) { open(next, 0, false); }
+    public synchronized void open(Media next, double seconds, boolean paused) { stopSession(); media = next; frame = null; position = 0; start(Math.max(0, Math.min(seconds, Math.max(0, next.duration - 0.1))), paused); }
     public synchronized void togglePause() {
         if (media == null) return;
         if (session == null) { start(state.equals("Ended") ? 0 : position, false); return; }
@@ -51,7 +71,7 @@ public final class VideoEngine implements AutoCloseable {
     public synchronized void seek(double seconds) {
         if (media == null || media.duration <= 0 || !Double.isFinite(seconds)) return;
         boolean paused = !state.equals("Playing") && !state.equals("Opening");
-        double target = Math.max(0, Math.min(Math.max(0, media.duration - 1.0 / FPS), seconds));
+        double target = Math.max(0, Math.min(Math.max(0, media.duration - 1.0 / media.fps), seconds));
         stopSession(); start(target, paused);
     }
     public synchronized void stop() { stopSession(); position = 0; frame = null; error = ""; state = media == null ? "Idle" : "Stopped"; }
@@ -67,13 +87,13 @@ public final class VideoEngine implements AutoCloseable {
         Path file = path.toAbsolutePath().normalize();
         if (!Files.isRegularFile(file) || !Files.isReadable(file)) throw new IOException("Choose a readable local video file");
         String output = capture(Arrays.asList(executable("ffprobe"), "-v", "error", "-show_entries",
-                "stream=index,codec_type,width,height:stream_disposition=attached_pic:format=duration", "-of", "xml", file.toString()));
+                "stream=index,codec_type,width,height,avg_frame_rate:stream_disposition=attached_pic:format=duration", "-of", "xml", file.toString()));
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
         factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
         factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
         Document document = factory.newDocumentBuilder().parse(new ByteArrayInputStream(output.getBytes(StandardCharsets.UTF_8)));
-        int width = 0, height = 0, stream = -1; boolean audio = false;
+        int width = 0, height = 0, stream = -1; boolean audio = false; double fps = 24;
         NodeList streams = document.getElementsByTagName("stream");
         for (int i = 0; i < streams.getLength(); i++) {
             Element item = (Element) streams.item(i); String type = item.getAttribute("codec_type");
@@ -82,13 +102,15 @@ public final class VideoEngine implements AutoCloseable {
             boolean cover = dispositions.getLength() > 0 && ((Element) dispositions.item(0)).getAttribute("attached_pic").equals("1");
             if (type.equals("video") && stream < 0 && !cover) {
                 width = Integer.parseInt(item.getAttribute("width")); height = Integer.parseInt(item.getAttribute("height")); stream = Integer.parseInt(item.getAttribute("index"));
+                try { String[] rate = item.getAttribute("avg_frame_rate").split("/"); fps = Double.parseDouble(rate[0]) / (rate.length > 1 ? Double.parseDouble(rate[1]) : 1); } catch (RuntimeException ignored) { }
+                if (!Double.isFinite(fps) || fps <= 0) fps = 24; fps = Math.min(60, fps);
             }
         }
         if (stream < 0 || width < 1 || height < 1 || (long) width * height > 100000000) throw new IOException("No supported video track (maximum 100 megapixels)");
         double duration = 0; NodeList formats = document.getElementsByTagName("format");
         if (formats.getLength() > 0) try { duration = Double.parseDouble(((Element) formats.item(0)).getAttribute("duration")); } catch (NumberFormatException ignored) { }
         if (!Double.isFinite(duration) || duration < 0) duration = 0;
-        return new Media(file, width, height, stream, duration, audio);
+        return new Media(file, width, height, stream, duration, audio, fps);
     }
     private static String capture(List<String> command) throws Exception {
         Process process;
@@ -111,7 +133,10 @@ public final class VideoEngine implements AutoCloseable {
     }
     private static String brief(String text) { String clean = text.trim().replace('\n', ' ').replace('\r', ' '); return clean.substring(0, Math.min(240, clean.length())); }
     public static BufferedImage readFrame(InputStream input) throws IOException {
-        BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_3BYTE_BGR);
+        return readFrame(input, WIDTH, HEIGHT);
+    }
+    static BufferedImage readFrame(InputStream input, int width, int height) throws IOException {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_3BYTE_BGR);
         byte[] bytes = ((DataBufferByte) image.getRaster().getDataBuffer()).getData(); int offset = 0;
         while (offset < bytes.length) {
             int count = input.read(bytes, offset, bytes.length - offset);
@@ -130,6 +155,7 @@ public final class VideoEngine implements AutoCloseable {
     }
     private final class Session implements AutoCloseable {
         final Media source; final double startPosition;
+        final int[] size;
         final Object clock = new Object();
         final CountDownLatch audioReady = new CountDownLatch(1), started = new CountDownLatch(1), audioDone = new CountDownLatch(1);
         final AtomicLong progress = new AtomicLong(System.nanoTime());
@@ -139,7 +165,7 @@ public final class VideoEngine implements AutoCloseable {
         volatile SourceDataLine line;
         volatile Thread worker;
         long origin, pausedAt, pausedNanos;
-        Session(Media source, double seconds, boolean paused) { this.source = source; startPosition = seconds; this.paused = paused; }
+        Session(Media source, double seconds, boolean paused) { this.source = source; startPosition = seconds; this.paused = paused; size = outputSize(source, renderWidth, renderHeight); }
         boolean active() { return !closed && session == this; }
         List<String> inputCommand() {
             return new ArrayList<>(Arrays.asList(executable("ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2", "-ss", String.format(Locale.ROOT, "%.6f", startPosition), "-i", source.file.toString()));
@@ -193,26 +219,26 @@ public final class VideoEngine implements AutoCloseable {
             try {
                 List<String> command = inputCommand();
                 command.addAll(Arrays.asList("-map", "0:" + source.videoStream, "-an", "-sn", "-dn", "-vf",
-                        "scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24",
+                        "scale=" + size[0] + ":" + size[1] + ":force_original_aspect_ratio=decrease,pad=" + size[0] + ":" + size[1] + ":(ow-iw)/2:(oh-ih)/2,setsar=1,fps=" + String.format(Locale.ROOT, "%.6f", source.fps),
                         "-threads", "2", "-pix_fmt", "bgr24", "-f", "rawvideo", "pipe:1"));
                 Process child = spawn(command, false);
                 if (source.audio && !Boolean.getBoolean("framework.video.disableAudio")) {
                     Thread sound = new Thread(this::audioLoop, "video-audio"); sound.setDaemon(true); sound.start();
                 } else { if (source.audio) audioStatus = "Audio disabled"; audioReady.countDown(); audioDone.countDown(); }
                 try (InputStream input = child.getInputStream()) {
-                    BufferedImage next = readFrame(input);
+                    BufferedImage next = readFrame(input, size[0], size[1]);
                     if (next == null) throw new IOException("No video frames decoded");
                     progress.set(System.nanoTime()); audioReady.await(2, TimeUnit.SECONDS);
                     synchronized (clock) { origin = System.nanoTime(); if (paused) pausedAt = origin; }
                     started.countDown();
                     if (active()) { frame = next; position = startPosition; state = paused ? "Paused" : "Playing"; }
                     long index = 1;
-                    while (active() && (next = readFrame(input)) != null) {
+                    while (active() && (next = readFrame(input, size[0], size[1])) != null) {
                         progress.set(System.nanoTime());
-                        if (!await((double) index / FPS)) return;
-                        if (active()) { frame = next; position = startPosition + (double) index / FPS; } index++;
+                        if (!await((double) index / source.fps)) return;
+                        if (active()) { frame = next; position = startPosition + (double) index / source.fps; } index++;
                     }
-                    if (!active() || !await((double) index / FPS)) return;
+                    if (!active() || !await((double) index / source.fps)) return;
                     if (!child.waitFor(2, TimeUnit.SECONDS) || child.exitValue() != 0) throw new IOException("Video decoder failed");
                     audioDone.await(2, TimeUnit.SECONDS); finished = true;
                 }

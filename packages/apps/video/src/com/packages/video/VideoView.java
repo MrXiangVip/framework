@@ -16,6 +16,23 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Local video library, software picture surface and playback controls in the existing X11 window. */
 public class VideoView extends ViewGroup {
     private final VideoEngine engine = new VideoEngine();
+    private final PlaybackHistory history = new PlaybackHistory();
+    private boolean fullscreen, controlsVisible = true, resumePending, wakingControls;
+    private long interaction = System.nanoTime(), lastPictureClick, lastCheckpoint;
+    private java.util.function.Consumer<Boolean> fullscreenListener = value -> {};
+    public void setFullscreenListener(java.util.function.Consumer<Boolean> listener) { fullscreenListener = listener; }
+    public boolean isFullscreen() { return fullscreen; }
+    public boolean areControlsVisible() { return controlsVisible; }
+    public void toggleFullscreen() {
+        if (!viewing) return;
+        fullscreen = !fullscreen; showControls(); fullscreenListener.accept(fullscreen); requestLayout(); invalidate();
+    }
+    private void showControls() { interaction = System.nanoTime(); if (!controlsVisible) { controlsVisible = true; requestLayout(); } }
+    private void checkpoint() {
+        if (disposed || engine.getState().equals("Stopped") || engine.getMedia() == null) return;
+        final VideoEngine.Media media = engine.getMedia(); final double position = engine.getPosition(); final int volume = engine.getVolume();
+        io.execute(() -> { try { history.save(media, position, volume); } catch (Exception e) { com.android.util.Log.w("Cannot save video history: " + e.getMessage()); } });
+    }
     private final Path home;
     private Path directory;
     private List<Path> files = new ArrayList<>();
@@ -32,7 +49,7 @@ public class VideoView extends ViewGroup {
     private final Handler ui = new Handler(message -> {
         ((Runnable) message.obj).run(); return true;
     });
-    private final ExecutorService io = Executors.newSingleThreadExecutor(r -> { Thread worker = new Thread(r, "video-library"); worker.setDaemon(true); return worker; });
+    private final ExecutorService io = Executors.newSingleThreadExecutor(r -> { Thread worker = new Thread(r, "video-library"); worker.setDaemon(false); return worker; });
 
     private static final int INK = 0xffe8f0ff, MUTED = 0xff9cafca, ACCENT = 0xff83b6ff;
 
@@ -42,14 +59,16 @@ public class VideoView extends ViewGroup {
         control("open", "Open", this::openInput);
         control("home", "Videos", () -> browse(home)); control("up", "Up", () -> { if (directory.getParent() != null) browse(directory.getParent()); }); control("refresh", "Refresh", () -> browse(directory));
         control("previous", "< Previous", () -> { if (page > 0) { page--; invalidate(); } }); control("next", "Next >", () -> { if ((page + 1) * capacity < files.size()) { page++; invalidate(); } });
-        control("play", "Play", () -> { engine.togglePause(); clearFocus(); invalidate(); });
-        control("stop", "Stop", () -> { engine.stop(); invalidate(); });
+        control("fullscreen", "Full screen", this::toggleFullscreen);
+        control("restart", "Restart", () -> { resumePending = false; status = ""; engine.open(engine.getMedia()); invalidate(); });
+        control("play", "Play", () -> { resumePending = false; status = ""; engine.togglePause(); clearFocus(); invalidate(); });
+        control("stop", "Stop", () -> { checkpoint(); engine.stop(); invalidate(); });
         control("rewind", "-10 sec", () -> seekBy(-10)); control("forward", "+10 sec", () -> seekBy(10));
-        control("library", "Library", () -> { engine.stop(); viewing = false; clearFocus(); browse(directory); });
+        control("library", "Library", () -> { checkpoint(); if (fullscreen) toggleFullscreen(); engine.stop(); viewing = false; clearFocus(); browse(directory); });
         control("mute", "Mute", () -> { engine.setMuted(!engine.isMuted()); invalidate(); });
         control("volume_down", "Volume -", () -> { engine.setVolume(engine.getVolume() - 10); invalidate(); }); control("volume_up", "Volume +", () -> { engine.setVolume(engine.getVolume() + 10); invalidate(); });
         input = new EditText(context) { @Override protected void onDraw(Canvas canvas) { canvas.fillRect(0, 0, getWidth(), getHeight(), 0xff1c2b43); super.onDraw(canvas); } }; input.setId("path"); input.setSingleLine(); input.setMaxLength(4096); input.setTextSize(13); input.setTextColor(INK); addView(input, new LayoutParams(-2, -2));
-        picture = new Picture(context); picture.setId("picture"); addView(picture, new LayoutParams(-2, -2));
+        picture = new Picture(context); picture.setId("picture"); addView(picture, 0, new LayoutParams(-2, -2));
         timeline = new Timeline(context); timeline.setId("timeline"); addView(timeline, new LayoutParams(-2, -2));
         for (int i = 0; i < rows.length; i++) { rows[i] = new FileRow(context, i); rows[i].setId("row_" + i); addView(rows[i], new LayoutParams(-2, -2)); }
         String startup = System.getProperty("framework.video.file");
@@ -80,7 +99,10 @@ public class VideoView extends ViewGroup {
             Path absolute = path.toAbsolutePath().normalize();
             if (Files.isDirectory(absolute)) return scan(absolute);
             VideoEngine.Media media = VideoEngine.probe(absolute);
-            return () -> { engine.open(media); directory = media.file.getParent(); setInput(input, media.file.toString()); viewing = true; clearFocus(); status = ""; };
+            double saved = 0; int volume = engine.getVolume();
+            try { saved = history.position(media); volume = history.volume(); } catch (Exception e) { com.android.util.Log.w("Cannot read video history: " + e.getMessage()); }
+            final double resume = saved; final int savedVolume = volume;
+            return () -> { checkpoint(); engine.setVolume(savedVolume); resumePending = resume > 0; engine.open(media, resume, resumePending); showControls(); directory = media.file.getParent(); setInput(input, media.file.toString()); viewing = true; clearFocus(); status = resumePending ? "Resume from " + time(resume) + "? Choose Play or Restart." : ""; };
         });
     }
     private void browse(Path path) { work("Reading video library...", () -> scan(path)); }
@@ -99,7 +121,7 @@ public class VideoView extends ViewGroup {
         }
         entries.sort(Comparator.comparing((Path entry) -> !Files.isDirectory(entry, LinkOption.NOFOLLOW_LINKS)).thenComparing(entry -> entry.getFileName().toString().toLowerCase(Locale.ROOT)).thenComparing(Path::toString));
         final boolean truncated = limited;
-        return () -> { engine.stop(); directory = absolute; setInput(input, directory.toString()); files = entries; page = 0; viewing = false; clearFocus(); status = truncated ? "First 2000 entries only" : entries.size() + " videos / folders"; };
+        return () -> { checkpoint(); engine.stop(); directory = absolute; setInput(input, directory.toString()); files = entries; page = 0; viewing = false; clearFocus(); status = truncated ? "First 2000 entries only" : entries.size() + " videos / folders"; };
     }
     private void seekBy(double seconds) { engine.seek(engine.getPosition() + seconds); clearFocus(); invalidate(); }
     public VideoEngine getEngine() { return engine; }
@@ -109,7 +131,12 @@ public class VideoView extends ViewGroup {
     public int getFileCount() { return files.size(); }
     public String getDirectory() { return directory.toString(); }
     public String getRowName(int row) { int index = page * capacity + row; return index < files.size() ? files.get(index).getFileName().toString() : ""; }
-    public void closePlayer() { disposed = true; io.shutdownNow(); engine.close(); if (timer != null) { timer.cancel(); timer = null; } }
+    public void closePlayer() {
+        if (disposed) return;
+        checkpoint(); disposed = true; io.shutdown(); engine.close();
+        ui.removeMessages(0);
+        if (timer != null) { timer.cancel(); timer = null; }
+    }
     private boolean attached() { View root = this; while (root.getParent() instanceof View) root = (View) root.getParent(); return root.getParent() != null; }
     private void refresh() {
         if (timer != null) return;
@@ -117,23 +144,43 @@ public class VideoView extends ViewGroup {
         timer.scheduleAtFixedRate(new TimerTask() {
             @Override public void run() {
                 if (refreshPending.compareAndSet(false, true)) ui.sendMessage(ui.obtainMessage(0, (Runnable) () -> {
-                    refreshPending.set(false); if (!attached()) closePlayer(); else if (viewing) invalidate();
+                    refreshPending.set(false); if (disposed) return;
+                    if (!attached()) closePlayer(); else if (viewing) {
+                        long now = System.nanoTime(); engine.updateRenderSize();
+                        if (fullscreen && controlsVisible && !resumePending && engine.getState().equals("Playing")
+                                && !timeline.dragging && now - interaction > TimeUnit.SECONDS.toNanos(3)) {
+                            controlsVisible = false; requestLayout();
+                        }
+                        if (now - lastCheckpoint > TimeUnit.SECONDS.toNanos(5)) { lastCheckpoint = now; checkpoint(); }
+                        invalidate();
+                    }
                 }));
             }
         }, 40, 40);
     }
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         if (busy && event.getAction() != MotionEvent.ACTION_CANCEL) return true;
+        if (wakingControls) {
+            if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) wakingControls = false;
+            return true;
+        }
+        if (fullscreen && !controlsVisible && event.getAction() == MotionEvent.ACTION_DOWN) {
+            wakingControls = true; showControls(); invalidate(); return true;
+        }
+        if (event.getAction() != MotionEvent.ACTION_HOVER || fullscreen) showControls();
         return super.dispatchTouchEvent(event);
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (busy) return true;
+        showControls();
+        if (viewing && event.getType() == KeyEvent.TEXT && (event.getValue() == 'f' || event.getValue() == 'F')) { toggleFullscreen(); return true; }
+        if (fullscreen && event.getType() == KeyEvent.DOWN && event.getValue() == KeyEvent.ESCAPE) { toggleFullscreen(); return true; }
         if (event.getType() == KeyEvent.DOWN && (event.getValue() == KeyEvent.TAB || event.getValue() == KeyEvent.ISO_LEFT_TAB)) {
             if (input.getWidth() > 0) input.requestFocus();
             return true;
         }
         if (event.getType() == KeyEvent.DOWN && event.getValue() == KeyEvent.ESCAPE) {
-            clearFocus(); if (viewing) { engine.stop(); viewing = false; browse(directory); } invalidate(); return true;
+            clearFocus(); if (viewing) { checkpoint(); engine.stop(); viewing = false; browse(directory); } invalidate(); return true;
         }
         if (input.isFocused()) {
             if (event.getType() == KeyEvent.DOWN && event.getValue() == KeyEvent.ENTER) { openInput(); return true; }
@@ -145,7 +192,7 @@ public class VideoView extends ViewGroup {
                 if (event.getValue() == KeyEvent.RIGHT) { seekBy(10); return true; }
                 if (event.getValue() == KeyEvent.HOME) { engine.seek(0); return true; }
             } else if (event.getType() == KeyEvent.TEXT) {
-                if (event.getValue() == ' ') { engine.togglePause(); invalidate(); return true; }
+                if (event.getValue() == ' ') { resumePending = false; status = ""; engine.togglePause(); invalidate(); return true; }
                 if (event.getValue() == 'm' || event.getValue() == 'M') { engine.setMuted(!engine.isMuted()); invalidate(); return true; }
             }
         }
@@ -163,17 +210,23 @@ public class VideoView extends ViewGroup {
     }
     private void place(View view, int x, int y, int width, int height) { view.layout(x, y, x + Math.max(0, width), y + Math.max(0, height)); }
     private void place(String id, int x, int y, int width, int height) { place(controls.get(id), x, y, width, height); }
-    private int playerBottom() { return getHeight() - (getHeight() < 600 ? 260 : 300); }
+    private int playerBottom() { return fullscreen ? Math.max(1, getHeight() - 190) : Math.max(120, getHeight() - 240); }
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         for (int i = 0; i < getChildCount(); i++) place(getChildAt(i), 0, 0, 0, 0);
+        if (viewing && fullscreen && !controlsVisible) {
+            place(picture, 0, 0, getWidth(), getHeight()); engine.setRenderSize(getWidth(), getHeight()); return;
+        }
         int width = getWidth() - inset * 2, third = (width - 16) / 3;
-        place(input, inset, 90, width - 68, 40); place("open", getWidth() - inset - 60, 90, 60, 40);
+        if (!viewing) { place(input, inset, 90, width - 68, 40); place("open", getWidth() - inset - 60, 90, 60, 40); }
         if (!viewing) {
             String[] tools = {"home", "up", "refresh"}; for (int i = 0; i < 3; i++) place(tools[i], inset + i * (third + 8), 142, third, 36);
             for (int i = 0; i < capacity; i++) place(rows[i], inset, 194 + i * 76, width, 68);
             place("previous", inset, getHeight() - 76, 100, 38); place("next", getWidth() - inset - 100, getHeight() - 76, 100, 38);
         } else {
-            int bottom = playerBottom(); place(picture, inset, 142, width, Math.max(1, bottom - 142)); place(timeline, inset, bottom + 25, width, 22);
+            int bottom = playerBottom(); place(picture, fullscreen ? 0 : inset, fullscreen ? 0 : 90, fullscreen ? getWidth() : width, Math.max(1, bottom - (fullscreen ? 0 : 90)));
+            engine.setRenderSize(picture.getWidth(), picture.getHeight());
+            place("fullscreen", Math.max(inset, getWidth() - inset - 120), fullscreen ? 8 : 44, 120, 32);
+            if (resumePending) place("restart", getWidth() / 2 - 50, fullscreen ? 8 : 44, 100, 32); place(timeline, inset, bottom + 25, width, 22);
             String[] primary = {"rewind", "play", "forward"}, secondary = {"stop", "mute", "library"};
             for (int i = 0; i < 3; i++) { place(primary[i], inset + i * (third + 8), bottom + 60, third, 36); place(secondary[i], inset + i * (third + 8), bottom + 106, third, 36); }
             place("volume_down", inset, bottom + 152, 90, 32); place("volume_up", getWidth() - inset - 90, bottom + 152, 90, 32);
@@ -181,15 +234,15 @@ public class VideoView extends ViewGroup {
     }
     @Override protected void onDraw(Canvas canvas) {
         if (!disposed && attached() && timer == null) refresh();
-        canvas.drawText("VIDEO", inset, 39, 25, INK); canvas.drawText("Local video player", inset, 65, 13, MUTED);
+        if (fullscreen && !controlsVisible) return;
+        if (!fullscreen) canvas.drawText("VIDEO", inset, 39, 25, INK); if (!fullscreen) canvas.drawText(viewing && engine.getMedia() != null ? fit(engine.getMedia().file.getFileName().toString(), Math.max(80, getWidth() / 2 - inset - 60), 13) : "Local video player", inset, 65, 13, MUTED);
         int width = getWidth() - inset * 2;
         if (viewing) {
             VideoEngine.Media media = engine.getMedia();
             canvas.drawText(time(engine.getPosition()), inset, playerBottom() + 17, 12, MUTED);
             canvas.drawText(time(media == null ? 0 : media.duration), getWidth() - inset - 62, playerBottom() + 17, 12, MUTED);
             canvas.drawText((engine.isMuted() ? "Muted / " : "") + engine.getVolume() + "%", getWidth() / 2 - 37, playerBottom() + 174, Math.min(13, getWidth() / 27), MUTED);
-            String detail = media == null ? "" : media.width + " x " + media.height + " / " + media.file.getFileName();
-            canvas.drawText(fit(detail, width, 12), inset, getHeight() - 55, 12, MUTED);
+            if (fullscreen) return;
             String message = !engine.getError().isEmpty() ? "Error: " + engine.getError() : !status.isEmpty() ? status : engine.getState();
             canvas.drawText(fit(message, width, 12), inset, getHeight() - 35, 12, engine.getState().equals("Error") ? 0xffffb4a9 : ACCENT);
             canvas.drawText(fit(engine.getAudioStatus(), width, 11), inset, getHeight() - 15, 11, MUTED);
@@ -217,7 +270,10 @@ public class VideoView extends ViewGroup {
         }
     }
     private final class Picture extends View {
-        Picture(Context context) { super(context); }
+        Picture(Context context) { super(context); setOnClickListener(v -> {
+            long now = System.nanoTime(); if (now - lastPictureClick < TimeUnit.MILLISECONDS.toNanos(350)) { lastPictureClick = 0; toggleFullscreen(); }
+            else lastPictureClick = now;
+        }); }
         @Override protected void onDraw(Canvas canvas) {
             canvas.fillRect(0, 0, getWidth(), getHeight(), 0xff050a12);
             java.awt.image.BufferedImage frame = engine.getFrame();
@@ -248,7 +304,7 @@ public class VideoView extends ViewGroup {
         Control(Context context, String label) { super(context); this.label = label; }
         @Override protected void onDraw(Canvas canvas) {
             canvas.fillRect(0, 0, getWidth(), getHeight(), isPressed() ? 0xff345581 : 0xff213653); canvas.strokeRect(0, 0, getWidth(), getHeight(), 0xff47658c);
-            String text = getId().equals("play") ? engine.getState().equals("Playing") || engine.getState().equals("Opening") ? "Pause" : "Play" : getId().equals("mute") && engine.isMuted() ? "Unmute" : label;
+            String text = getId().equals("fullscreen") ? fullscreen ? "Exit full screen" : "Full screen" : getId().equals("play") ? engine.getState().equals("Playing") || engine.getState().equals("Opening") ? "Pause" : "Play" : getId().equals("mute") && engine.isMuted() ? "Unmute" : label;
             text = fit(text, getWidth() - 8, 13); int width = (int) com.android.graphics.FontManager.measureText(text, 13); canvas.drawText(text, Math.max(4, (getWidth() - width)/2), getHeight()/2 + 5, 13, INK);
         }
     }

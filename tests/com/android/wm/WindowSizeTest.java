@@ -10,12 +10,13 @@ public final class WindowSizeTest {
         }
     };
     private static void size(int requestedWidth, int requestedHeight, int width, int height) {
-        int[] actual = WindowManagerService.getInstance().computeWindowSize(content,
+        int[] actual = new ViewRootImpl(null, 0).computeWindowSize(content,
                 new WindowManager.LayoutParams(requestedWidth, requestedHeight), 800, 600);
         if (actual[0] != width || actual[1] != height)
             throw new AssertionError(actual[0] + "x" + actual[1]);
     }
     public static void main(String[] args) {
+        com.android.os.Looper.prepareMainLooper();
         size(400, 250, 400, 250);
         size(-1, -1, 800, 600);
         size(-2, -2, 320, 180);
@@ -27,7 +28,7 @@ public final class WindowSizeTest {
             throw new AssertionError("Invalid dimension accepted");
         } catch (IllegalArgumentException expected) { }
         View empty = new View(null);
-        int[] actual = WindowManagerService.getInstance().computeWindowSize(empty,
+        int[] actual = new ViewRootImpl(null, 0).computeWindowSize(empty,
                 new WindowManager.LayoutParams(-2, -2), 800, 600);
         if (actual[0] != 1 || actual[1] != 1) throw new AssertionError("Empty window");
         System.out.println("WindowSizeTest passed");

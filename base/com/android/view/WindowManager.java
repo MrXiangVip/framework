@@ -12,6 +12,7 @@ public interface WindowManager extends ViewManager {
         public int x;
         public int y;
         public int gravity;
+        public boolean fullscreen;
         private String title = "";
         public void setTitle(CharSequence value) { title = value == null ? "" : value.toString(); }
         public String getTitle() { return title; }

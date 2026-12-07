@@ -37,6 +37,7 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
         if (attrs != null) {
             mWindowAttributes.width = attrs.width;
             mWindowAttributes.height = attrs.height;
+            mWindowAttributes.fullscreen = attrs.fullscreen;
             mWindowAttributes.setTitle(attrs.getTitle());
 
         }
@@ -46,6 +47,7 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
         if (mWindow == null) {
             mWindow = new XWindow(mWidth, mHeight, mWindowAttributes.getTitle());
         }
+        mWindow.setFullscreen(mWindowAttributes.fullscreen);
 //      2.将图像画到窗口上
         requestLayout();
 
@@ -84,13 +86,16 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
     public void setLayoutParams(WindowManager.LayoutParams attrs) {
         mWindowAttributes.width = attrs.width;
         mWindowAttributes.height = attrs.height;
+        mWindowAttributes.fullscreen = attrs.fullscreen;
         mWindowAttributes.x = attrs.x;
         mWindowAttributes.y = attrs.y;
         mWindowAttributes.setTitle(attrs.getTitle());
+        if (mWindow != null) mWindow.setFullscreen(attrs.fullscreen);
         requestLayout();
     }
     private void resolveWindowSize() {
         int[] display = XWindow.getDisplaySize();
+        if (mWindow != null && mWindowAttributes.fullscreen) { mWindowSizeDirty = false; return; }
         int[] size = computeWindowSize(
                 mView, mWindowAttributes, display[0], display[1]);
         if (mWindow != null && (size[0] != mWidth || size[1] != mHeight))

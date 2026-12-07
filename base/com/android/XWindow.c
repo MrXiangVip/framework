@@ -389,3 +389,22 @@ JNIEXPORT void JNICALL Java_com_android_wm_XWindow_nativeResize
     XResizeWindow(s->display, s->window, (unsigned)width, (unsigned)height);
     XFlush(s->display);
 }
+
+/* Ask the desktop window manager to enter/leave EWMH fullscreen. */
+JNIEXPORT void JNICALL Java_com_android_wm_XWindow_nativeFullscreen
+  (JNIEnv *env, jclass type, jlong handle, jboolean enabled) {
+    (void)env; (void)type;
+    XSurface *s = (XSurface *)(intptr_t)handle;
+    if (!s || s->destroyed || s->closing) return;
+    XEvent event = {0};
+    event.type = ClientMessage;
+    event.xclient.window = s->window;
+    event.xclient.message_type = XInternAtom(s->display, "_NET_WM_STATE", False);
+    event.xclient.format = 32;
+    event.xclient.data.l[0] = enabled ? 1 : 0;
+    event.xclient.data.l[1] = XInternAtom(s->display, "_NET_WM_STATE_FULLSCREEN", False);
+    event.xclient.data.l[3] = 1;
+    XSendEvent(s->display, DefaultRootWindow(s->display), False,
+        SubstructureRedirectMask | SubstructureNotifyMask, &event);
+    XFlush(s->display);
+}

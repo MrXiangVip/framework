@@ -7,5 +7,11 @@ public class MainActivity extends Activity {
         super.onCreate();
         getWindow().setLayout(1080, 720);
         setContentView(R.layout.activity_main);
+        ((VideoView) findViewById("video")).setFullscreenListener(value -> getWindow().setFullscreen(value));
+    }
+    @Override protected void onDestroy() {
+        VideoView video = (VideoView) findViewById("video");
+        if (video != null) video.closePlayer();
+        super.onDestroy();
     }
 }

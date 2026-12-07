@@ -22,6 +22,8 @@ public final class XWindow implements AutoCloseable {
     private final ScheduledExecutorService events;
     private static native long nativeOpen(int width, int height, byte[] title);
     public static native int[] getDisplaySize();
+    private static native void nativeFullscreen(long handle, boolean enabled);
+    public synchronized void setFullscreen(boolean enabled) { if (handle != 0) nativeFullscreen(handle, enabled); }
     private static native void nativeResize(long handle, int width, int height);
     private static native int[] nativePoll(long handle);
     private static native void nativePresent(long handle, int[] pixels, int width, int height);
