@@ -16,12 +16,17 @@ public final class VideoEngine implements AutoCloseable {
     public static final int WIDTH = 640, HEIGHT = 360, FPS = 24;
     public static final class Media {
         public final Path file;
+        public final String input;
+        final java.util.function.BooleanSupplier buffering;
         public final int width, height, videoStream;
         public final boolean audio;
         public final double fps;
         public final double duration;
         Media(Path file, int width, int height, int stream, double duration, boolean audio, double fps) {
-            this.file = file; this.width = width; this.height = height; videoStream = stream; this.duration = duration; this.audio = audio; this.fps = fps;
+            this(file, file.toString(), () -> false, width, height, stream, duration, audio, fps);
+        }
+        Media(Path file, String input, java.util.function.BooleanSupplier buffering, int width, int height, int stream, double duration, boolean audio, double fps) {
+            this.input = input; this.buffering = buffering; this.file = file; this.width = width; this.height = height; videoStream = stream; this.duration = duration; this.audio = audio; this.fps = fps;
         }
     }
     private volatile Media media;
@@ -70,7 +75,7 @@ public final class VideoEngine implements AutoCloseable {
     }
     public synchronized void seek(double seconds) {
         if (media == null || media.duration <= 0 || !Double.isFinite(seconds)) return;
-        boolean paused = !state.equals("Playing") && !state.equals("Opening");
+        boolean paused = session != null ? session.paused : !state.equals("Playing") && !state.equals("Opening") && !state.equals("Buffering");
         double target = Math.max(0, Math.min(Math.max(0, media.duration - 1.0 / media.fps), seconds));
         stopSession(); start(target, paused);
     }
@@ -86,8 +91,15 @@ public final class VideoEngine implements AutoCloseable {
     public static Media probe(Path path) throws Exception {
         Path file = path.toAbsolutePath().normalize();
         if (!Files.isRegularFile(file) || !Files.isReadable(file)) throw new IOException("Choose a readable local video file");
+        return probe(file, file.toString(), () -> false);
+    }
+    static Media probeStream(Path file, String url, java.util.function.BooleanSupplier buffering) throws Exception {
+        if (!url.startsWith("http://127.0.0.1:")) throw new IOException("Expected a local torrent stream");
+        return probe(file, url, buffering);
+    }
+    private static Media probe(Path file, String input, java.util.function.BooleanSupplier buffering) throws Exception {
         String output = capture(Arrays.asList(executable("ffprobe"), "-v", "error", "-show_entries",
-                "stream=index,codec_type,width,height,avg_frame_rate:stream_disposition=attached_pic:format=duration", "-of", "xml", file.toString()));
+                "stream=index,codec_type,width,height,avg_frame_rate:stream_disposition=attached_pic:format=duration", "-of", "xml", input), input.startsWith("http:") ? 120 : 10);
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
         factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
@@ -110,9 +122,9 @@ public final class VideoEngine implements AutoCloseable {
         double duration = 0; NodeList formats = document.getElementsByTagName("format");
         if (formats.getLength() > 0) try { duration = Double.parseDouble(((Element) formats.item(0)).getAttribute("duration")); } catch (NumberFormatException ignored) { }
         if (!Double.isFinite(duration) || duration < 0) duration = 0;
-        return new Media(file, width, height, stream, duration, audio, fps);
+        return new Media(file, input, buffering, width, height, stream, duration, audio, fps);
     }
-    private static String capture(List<String> command) throws Exception {
+    private static String capture(List<String> command, int timeout) throws Exception {
         Process process;
         try { process = new ProcessBuilder(command).redirectErrorStream(true).start(); }
         catch (IOException e) { throw new IOException("FFprobe is unavailable; install FFmpeg or configure framework.video.ffprobe", e); }
@@ -124,7 +136,7 @@ public final class VideoEngine implements AutoCloseable {
             } catch (IOException ignored) { }
         }, "video-probe-output"); reader.setDaemon(true); reader.start();
         try {
-            if (!process.waitFor(10, TimeUnit.SECONDS)) throw new IOException("Video inspection timed out");
+            if (!process.waitFor(timeout, TimeUnit.SECONDS)) throw new IOException("Video inspection timed out");
             reader.join(500); String text;
             synchronized (bytes) { text = new String(bytes.toByteArray(), StandardCharsets.UTF_8); }
             if (process.exitValue() != 0) throw new IOException("Cannot inspect video: " + brief(text));
@@ -168,7 +180,7 @@ public final class VideoEngine implements AutoCloseable {
         Session(Media source, double seconds, boolean paused) { this.source = source; startPosition = seconds; this.paused = paused; size = outputSize(source, renderWidth, renderHeight); }
         boolean active() { return !closed && session == this; }
         List<String> inputCommand() {
-            return new ArrayList<>(Arrays.asList(executable("ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2", "-ss", String.format(Locale.ROOT, "%.6f", startPosition), "-i", source.file.toString()));
+            return new ArrayList<>(Arrays.asList(executable("ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin", "-threads", "2", "-ss", String.format(Locale.ROOT, "%.6f", startPosition), "-i", source.input));
         }
         Process spawn(List<String> command, boolean sound) throws IOException {
             Process child;
@@ -207,7 +219,8 @@ public final class VideoEngine implements AutoCloseable {
                 try {
                     while (active()) {
                         if (paused) progress.set(System.nanoTime());
-                        if (System.nanoTime() - progress.get() > TimeUnit.SECONDS.toNanos(15)) {
+                        if (!paused && source.buffering.getAsBoolean() && System.nanoTime() - progress.get() > TimeUnit.SECONDS.toNanos(2) && active()) state = "Buffering";
+                        if (System.nanoTime() - progress.get() > TimeUnit.SECONDS.toNanos(source.input.startsWith("http:") ? 60 : 15)) {
                             synchronized (errors) { errors.append(" Decoder timed out."); }
                             Process child = video; if (child != null) child.destroyForcibly(); return;
                         }
@@ -236,7 +249,7 @@ public final class VideoEngine implements AutoCloseable {
                     while (active() && (next = readFrame(input, size[0], size[1])) != null) {
                         progress.set(System.nanoTime());
                         if (!await((double) index / source.fps)) return;
-                        if (active()) { frame = next; position = startPosition + (double) index / source.fps; } index++;
+                        if (active()) { state = paused ? "Paused" : "Playing"; frame = next; position = startPosition + (double) index / source.fps; } index++;
                     }
                     if (!active() || !await((double) index / source.fps)) return;
                     if (!child.waitFor(2, TimeUnit.SECONDS) || child.exitValue() != 0) throw new IOException("Video decoder failed");

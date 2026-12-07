@@ -1,0 +1,7 @@
+org/libtorrent4j/SessionManager.class
+org/libtorrent4j/swig/libtorrent_jni.class
+lib/x86_64/libtorrent4j.so
+res/licenses/libtorrent4j.txt
+res/licenses/libtorrent.txt
+res/licenses/openssl.txt
+res/licenses/boost.txt

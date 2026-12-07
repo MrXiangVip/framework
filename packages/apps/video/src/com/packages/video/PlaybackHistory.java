@@ -21,14 +21,14 @@ final class PlaybackHistory {
     double position(VideoEngine.Media media) throws IOException {
         load();
         try {
-            double seconds = Double.parseDouble(entries.getProperty(key(media.file), "0"));
+            double seconds = Double.parseDouble(entries.getProperty(media.input.startsWith("http:") ? "torrent:" + media.file.toString() : key(media.file), "0"));
             return Double.isFinite(seconds) && seconds >= 5 && seconds < media.duration - 5 ? seconds : 0;
         } catch (NumberFormatException e) { return 0; }
     }
     void save(VideoEngine.Media media, double position, int volume) throws IOException {
         load();
         if (media != null) {
-            String key = key(media.file);
+            String key = media.input.startsWith("http:") ? "torrent:" + media.file.toString() : key(media.file);
             if (position < 5 || position >= media.duration - 5) entries.remove(key);
             else entries.setProperty(key, Double.toString(position));
         }

@@ -44,6 +44,7 @@ for name in "${APP_NAMES[@]}"; do
         echo "Prepare browser Chromium runtime"
         bash "$app_dir/setup.sh" --ensure
     fi
+    if [[ "$name" == "video" ]]; then bash "$app_dir/setup.sh"; fi
     apk="$REPO_ROOT/out/system/app/$name/$name.apk"
     mapfile -d '' -t sources < <(find "$app_dir/src" -name '*.java' -print0)
     [[ ${#sources[@]} -gt 0 ]] || { echo "No Java sources: $name" >&2; exit 1; }
