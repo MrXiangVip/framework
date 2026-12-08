@@ -5,7 +5,6 @@ import com.android.app.Activity;
 import com.android.os.Handler;
 import com.android.pm.LauncherActivityInfo;
 import com.android.util.Log;
-import com.android.view.LayoutInflater;
 import com.android.view.ViewGroup;
 import com.android.widget.*;
 import java.util.*;
@@ -29,6 +28,7 @@ public class Launcher extends Activity {
         }, () -> refresh(false, null, null));
         setContentView(surface);
         refresh(false, null, null);
+        tickClock();
     }
 
     private void changeApp(LauncherActivityInfo app, String action) {
@@ -74,21 +74,10 @@ public class Launcher extends Activity {
         List<GridLayout> grids = new ArrayList<>();
         int count = Math.max(1, (apps.size() + 8) / 9);
         for (int page = 0; page < count; page++) {
-            GridLayout grid = (GridLayout) LayoutInflater.from(this).inflate(R.layout.activity_main, null, false);
+            GridLayout grid = new DesktopGrid(this);
             for (int i = page * 9; i < Math.min(apps.size(), (page + 1) * 9); i++) {
                 final LauncherActivityInfo info = apps.get(i);
-                AppIconView icon = new AppIconView(this, info);
-                icon.onContextMenu(() -> surface.showApp(info, icon));
-                icon.setOnClickListener(view -> {
-                    if (surface.busy) return;
-                    // A stalled launch request must not block window events either.
-                    io.execute(() -> {
-                        try { ActivityManagerClient.startActivity(info.activityName); }
-                        catch (RuntimeException e) {
-                            ui.sendMessage(ui.obtainMessage(1, (Runnable) () -> toast("启动失败：" + e.getMessage())));
-                        }
-                    });
-                });
+                AppIconView icon = createIcon(info);
                 grid.addView(icon, new ViewGroup.LayoutParams(-2, -2));
             }
             if (apps.isEmpty()) {
@@ -98,6 +87,43 @@ public class Launcher extends Activity {
             grids.add(grid);
         }
         surface.setDesktop(new DesktopPages(this, grids));
+        List<AppIconView> shortcuts = new ArrayList<>();
+        Set<String> pinned = new HashSet<>();
+        for (String category : new String[]{"browser", "filebrowser", "video", "calendar", "clock", "camera"}) {
+            for (LauncherActivityInfo app : apps) {
+                if (app.packageName.toLowerCase(Locale.ROOT).contains(category) && pinned.add(app.activityName)) {
+                    shortcuts.add(createIcon(app)); break;
+                }
+            }
+        }
+        for (LauncherActivityInfo app : apps) {
+            if (shortcuts.size() >= 6) break;
+            if (pinned.add(app.activityName)) shortcuts.add(createIcon(app));
+        }
+        surface.setDock(shortcuts);
+        surface.setAppCount(apps.size());
+    }
+
+    private AppIconView createIcon(LauncherActivityInfo info) {
+        AppIconView icon = new AppIconView(this, info);
+        icon.onContextMenu(() -> surface.showApp(info, icon));
+        icon.setOnClickListener(view -> {
+            if (surface.busy || destroyed) return;
+            io.execute(() -> {
+                try { ActivityManagerClient.startActivity(info.activityName); }
+                catch (RuntimeException error) {
+                    ui.sendMessage(ui.obtainMessage(1, (Runnable) () -> toast("启动失败：" + error.getMessage())));
+                }
+            });
+        });
+        return icon;
+    }
+
+    private void tickClock() {
+        if (destroyed) return;
+        surface.invalidate();
+        ui.sendMessageDelayed(ui.obtainMessage(2, (Runnable) this::tickClock),
+                60000 - System.currentTimeMillis() % 60000);
     }
 
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_LONG).show(); }
@@ -105,7 +131,7 @@ public class Launcher extends Activity {
     @Override protected void onDestroy() {
         destroyed = true;
         io.shutdownNow();
-        if (ui != null) ui.removeMessages(1);
+        if (ui != null) { ui.removeMessages(1); ui.removeMessages(2); }
         super.onDestroy();
     }
 }

@@ -16,6 +16,11 @@ import javax.imageio.ImageIO;
 final class AppIconView extends View {
     private final LauncherActivityInfo info;
     private BufferedImage image;
+    private BufferedImage tile;
+    private boolean dockStyle;
+    void setDockStyle() { dockStyle = true; }
+    int iconSize() { return Math.max(0, Math.min(dockStyle ? 48 : 76, Math.min(getWidth() - 20, getHeight() - (dockStyle ? 28 : 30)))); }
+    int iconTop() { return Math.max(4, (getHeight() - iconSize() - (dockStyle ? 20 : 26)) / 2); }
 
 
     AppIconView(Context context, LauncherActivityInfo info) {
@@ -57,26 +62,35 @@ final class AppIconView extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        if (isPressed()) canvas.fillRect(0, 0, getWidth(), getHeight(), 0xffdce8fa);
-        int size = Math.max(0, Math.min(112, Math.min(getWidth() - 24, getHeight() - 52)));
-        int x = (getWidth() - size) / 2, y = Math.max(8, (getHeight() - size - 30) / 2);
+        if (isPressed()) canvas.fillRect(4, 4, getWidth() - 8, getHeight() - 8, 0x44ffffff);
+        int size = iconSize();
+        int x = (getWidth() - size) / 2, y = iconTop();
+        if (size <= 0) return;
+        if (tile == null || tile.getWidth() != size) {
+            int[] palette = {0xff477c84, 0xffb87962, 0xff748b53, 0xff7883aa, 0xffb19850, 0xff628c76};
+            tile = DesktopTheme.panel(size, size, image != null ? 0xddffffff : palette[Math.floorMod(info.packageName.hashCode(), palette.length)], Math.max(12, size / 3));
+        }
+        canvas.drawImage(tile, x, y + 2, size, size);
         if (image != null) {
             double scale = Math.min((double) size / image.getWidth(), (double) size / image.getHeight());
             int w = (int) (image.getWidth() * scale), h = (int) (image.getHeight() * scale);
             canvas.drawImage(image, x + (size - w) / 2, y + (size - h) / 2, w, h);
         } else {
-            canvas.fillRect(x, y, size, size, 0xff4778bd);
+
             String initial = info.label.isEmpty() ? "?" : info.label.substring(0, info.label.offsetByCodePoints(0, 1));
-            drawCentered(canvas, initial, y + size / 2 + 14, 40);
+            int font = dockStyle ? 24 : 34;
+            int width = (int) com.android.graphics.FontManager.measureText(initial, font);
+            canvas.drawText(initial, (getWidth() - width) / 2, y + size / 2 + font / 3, font, 0xffffffff);
         }
         String label = info.label;
+        int labelSize = dockStyle ? 12 : 15;
         int available = Math.max(0, getWidth() - 12);
-        if (com.android.graphics.FontManager.measureText(label, 18) > available) {
-            while (!label.isEmpty() && com.android.graphics.FontManager.measureText(label + "...", 18) > available)
+        if (com.android.graphics.FontManager.measureText(label, labelSize) > available) {
+            while (!label.isEmpty() && com.android.graphics.FontManager.measureText(label + "...", labelSize) > available)
                 label = label.substring(0, label.offsetByCodePoints(label.length(), -1));
             label += "...";
         }
-        drawCentered(canvas, label, Math.min(getHeight() - 8, y + size + 26), 18);
+        drawCentered(canvas, label, Math.min(getHeight() - 5, y + size + (dockStyle ? 18 : 24)), labelSize);
     }
 
     private void drawCentered(Canvas canvas, String text, int baseline, int size) {

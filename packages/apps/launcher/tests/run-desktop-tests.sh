@@ -9,7 +9,7 @@ DESKTOP_TEST_JDK="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")
 gcc -fPIC -shared -I"$DESKTOP_TEST_JDK/include" -I"$DESKTOP_TEST_JDK/include/linux" -Iout/desktop-tests -o out/desktop-tests/libwindow.so base/com/android/XWindow.c -lX11
 gcc -Wall -Wextra -o out/desktop-tests/desktop-window packages/apps/launcher/tests/desktop-window.c -lX11
 DESKTOP_TEST_CP='out/framework/classes:out/system/app/launcher/launcher.apk:out/desktop-tests:libs/*'
-javac -encoding UTF-8 -cp "$DESKTOP_TEST_CP" -d out/desktop-tests packages/apps/launcher/tests/LauncherManagementTest.java packages/apps/launcher/tests/DesktopWindowTest.java tests/com/android/wm/WindowSizeTest.java tests/com/android/view/WindowAttributesTest.java
+javac -encoding UTF-8 -cp "$DESKTOP_TEST_CP" -d out/desktop-tests packages/apps/launcher/tests/DesktopLayoutTest.java packages/apps/launcher/tests/DesktopWindowTest.java tests/com/android/wm/WindowSizeTest.java tests/com/android/view/WindowAttributesTest.java
 java -Djava.awt.headless=true -cp "$DESKTOP_TEST_CP" com.android.wm.WindowSizeTest
 java -Djava.awt.headless=true -cp "$DESKTOP_TEST_CP" com.android.view.WindowAttributesTest
 xvfb-run -a -s '-screen 0 1280x800x24' java -Djava.awt.headless=true -Djava.library.path=out/desktop-tests -cp "$DESKTOP_TEST_CP" com.packages.launcher.DesktopWindowTest "$PWD/out/desktop-tests/desktop-window" "$PWD/out/desktop-tests/desktop.ppm"

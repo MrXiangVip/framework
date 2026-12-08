@@ -54,10 +54,11 @@ public final class LauncherManagementTest {
         surface.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_DOWN, 620, 700));
         surface.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_UP, 620, 700));
         check(find("application_menu") == null && clicks == 1, "Outside click dismisses without launching desktop apps");
-        icon.layout(480, 550, 636, 730);
+        icon.layout(480, 430, 636, 610);
+        int anchorCenterY = center(icon)[1];
         surface.showApp(user, icon); layout();
         int[] edge = center(find("app_action"));
-        check(edge[0] < 640 && edge[1] < 800 && edge[1] < 550,
+        check(edge[0] < 640 && edge[1] < 800 && edge[1] < anchorCenterY,
                 "Popup flips above an icon at the bottom edge and stays inside the window");
         surface.closeMenu(); click(icon, 3);
         click(find("app_action"), 1); check(actions.isEmpty(), "First action only asks for confirmation"); image("delete-confirmation");
