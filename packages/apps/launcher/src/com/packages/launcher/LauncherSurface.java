@@ -16,6 +16,18 @@ final class LauncherSurface extends ViewGroup {
     private View desktop;
     private final Button disabled, refresh;
     private final Menu menu;
+    private final Dock dock;
+    private java.awt.image.BufferedImage chrome;
+    private int appCount;
+    private boolean wide() { return getMeasuredWidth() >= 1000 && getMeasuredHeight() >= 650; }
+    private int desktopTop() { return getMeasuredHeight() < 600 ? 86 : 112; }
+    private int desktopLeft() { return wide() ? 360 : 20; }
+    void setAppCount(int count) { appCount = count; invalidate(); }
+    void setDock(List<AppIconView> icons) {
+        while (dock.getChildCount() > 0) dock.removeView(dock.getChildAt(0));
+        for (AppIconView icon : icons) { icon.setDockStyle(); dock.addView(icon, new LayoutParams(-2, -2)); }
+        chrome = null; requestLayout(); invalidate();
+    }
     boolean busy;
 
     LauncherSurface(Context context, Actions actions, Runnable reload) {
@@ -23,12 +35,20 @@ final class LauncherSurface extends ViewGroup {
         disabled = button(context, "disabled_apps", "已停用应用", actions::disabled);
         refresh = button(context, "refresh_apps", "刷新", reload);
         menu = new Menu(context, actions);
+        dock = new Dock(context);
+        addView(dock, new LayoutParams(-2, -2));
         addView(disabled, new LayoutParams(-2, -2)); addView(refresh, new LayoutParams(-2, -2));
         TextView loading = new TextView(context); loading.setText("正在读取应用…"); setDesktop(loading);
     }
 
     private Button button(Context context, String id, String text, Runnable action) {
-        Button button = new Button(context); button.setId(id); button.setText(text);
+        Button button = new Button(context) {
+            { mBackground = null; }
+            @Override protected void onDraw(Canvas canvas) {
+                canvas.fillRect(0, 0, getWidth(), getHeight(), isPressed() ? 0x55ffffff : 0x22ffffff);
+                canvas.drawText(getText(), 12, (getHeight() + getTextSize()) / 2 - 3, getTextSize(), DesktopTheme.INK);
+            }
+        }; button.setId(id); button.setText(text);
         button.setTextSize(17);
         button.setOnClickListener(v -> { if (!busy) action.run(); }); return button;
     }
@@ -50,9 +70,9 @@ final class LauncherSurface extends ViewGroup {
             }
             // Grid cells can stretch vertically; the painted icon stays centered.
             if (anchor instanceof AppIconView) {
-                int size = Math.max(0, Math.min(112, Math.min(anchor.getWidth() - 24, anchor.getHeight() - 52)));
-                menu.anchorY += Math.max(8, (anchor.getHeight() - size - 30) / 2);
-                menu.anchorHeight = size + 30;
+                AppIconView icon = (AppIconView) anchor;
+                menu.anchorY += icon.iconTop();
+                menu.anchorHeight = icon.iconSize() + 26;
             }
         }
         menu.selected = app; menu.mode = 1; showMenu();
@@ -85,25 +105,94 @@ final class LauncherSurface extends ViewGroup {
             else menu.dispatchKeyEvent(event);
             return true;
         }
+        if (event.getType() == KeyEvent.DOWN && desktop instanceof DesktopPages) {
+            DesktopPages pages = (DesktopPages) desktop;
+            if (event.getValue() == KeyEvent.LEFT || event.getValue() == KeyEvent.RIGHT) {
+                pages.showPage(pages.currentPage() + (event.getValue() == KeyEvent.RIGHT ? 1 : -1));
+                return true;
+            }
+        }
         return super.dispatchKeyEvent(event);
     }
 
     @Override protected void onMeasure(int w, int h) {
-        setMeasuredDimension(resolveSize(640, w), resolveSize(800, h));
-        desktop.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(Math.max(0, getMeasuredHeight() - 54), MeasureSpec.EXACTLY));
+        setMeasuredDimension(resolveSize(1280, w), resolveSize(800, h));
+        int width = getMeasuredWidth(), height = getMeasuredHeight();
+        desktop.measure(MeasureSpec.makeMeasureSpec(Math.max(1, width - desktopLeft() - 20), MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(Math.max(1, height - 130 - desktopTop()), MeasureSpec.EXACTLY));
+        int buttonWidth = Math.min(124, Math.max(66, (width - 150) / 2));
         for (View view : new View[]{disabled, refresh}) view.measure(
-                MeasureSpec.makeMeasureSpec(Math.max(1, getMeasuredWidth() / 2 - 12), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(40, MeasureSpec.EXACTLY));
-        if (menu.getParent() != null) menu.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
+                MeasureSpec.makeMeasureSpec(buttonWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(36, MeasureSpec.EXACTLY));
+        dock.measure(MeasureSpec.makeMeasureSpec(Math.max(1, Math.min(width - 32, dock.getChildCount() * 88 + 32)), MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(92, MeasureSpec.EXACTLY));
+        if (menu.getParent() != null) menu.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        desktop.layout(0, 0, getWidth(), Math.max(0, getHeight() - 54));
-        disabled.layout(8, getHeight() - 46, getWidth() / 2 - 4, getHeight() - 6);
-        refresh.layout(getWidth() / 2 + 4, getHeight() - 46, getWidth() - 8, getHeight() - 6);
-        if (menu.getParent() != null) menu.layout(0, 0, getWidth(), getHeight());
+        if (changed) chrome = null;
+        int width = getWidth(), height = getHeight(), buttonWidth = disabled.getMeasuredWidth();
+        desktop.layout(desktopLeft(), desktopTop(), width - 20, Math.max(desktopTop() + 1, height - 130));
+        disabled.layout(width - buttonWidth * 2 - 36, 22, width - buttonWidth - 36, 58);
+        refresh.layout(width - buttonWidth - 24, 22, width - 24, 58);
+        int dx = (width - dock.getMeasuredWidth()) / 2;
+        dock.layout(dx, height - 112, dx + dock.getMeasuredWidth(), height - 20);
+        if (menu.getParent() != null) menu.layout(0, 0, width, height);
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        if (chrome == null || chrome.getWidth() != getWidth() || chrome.getHeight() != getHeight()) {
+            chrome = DesktopTheme.wallpaper(getWidth(), getHeight());
+            java.awt.Graphics2D g = chrome.createGraphics();
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(new java.awt.Color(0xb8f8faf0, true));
+            if (wide()) {
+                g.fillRoundRect(40, 112, 280, 192, 28, 28);
+                g.fillRoundRect(40, 324, 280, 290, 28, 28);
+            }
+            if (dock.getChildCount() > 0) {
+                g.setColor(new java.awt.Color(0xbfe8efe0, true));
+                g.fillRoundRect(dock.getLeft(), dock.getTop(), dock.getWidth(), dock.getHeight(), 32, 32);
+            }
+            g.dispose();
+        }
+        canvas.drawImage(chrome, 0, 0, getWidth(), getHeight());
+        DesktopTheme.text(canvas, "山野桌面", 28, 45, 23, DesktopTheme.INK);
+        DesktopTheme.text(canvas, "应用", desktopLeft() + 12, desktopTop() - 18, 21, DesktopTheme.INK);
+        DesktopTheme.text(canvas, appCount + " 个应用", desktopLeft() + 76, desktopTop() - 18, 14, DesktopTheme.MUTED);
+        if (wide()) drawWidgets(canvas);
+    }
+
+    private void drawWidgets(Canvas canvas) {
+        java.time.LocalDate today = java.time.LocalDate.now();
+        java.time.LocalTime now = java.time.LocalTime.now();
+        DesktopTheme.text(canvas, "今天 · " + today.format(java.time.format.DateTimeFormatter.ofPattern("M月d日 EEEE", Locale.CHINA)), 62, 147, 16, DesktopTheme.MUTED);
+        DesktopTheme.text(canvas, now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")), 60, 225, 64, DesktopTheme.INK);
+        DesktopTheme.text(canvas, "慢下来，开始新的一天。", 62, 275, 16, DesktopTheme.MUTED);
+        DesktopTheme.text(canvas, today.format(java.time.format.DateTimeFormatter.ofPattern("yyyy 年 M 月", Locale.CHINA)), 62, 365, 21, DesktopTheme.INK);
+        String[] days = {"一", "二", "三", "四", "五", "六", "日"};
+        for (int i = 0; i < 7; i++) DesktopTheme.text(canvas, days[i], 64 + i * 34, 405, 14, DesktopTheme.MUTED);
+        int start = today.withDayOfMonth(1).getDayOfWeek().getValue() - 1;
+        for (int day = 1; day <= today.lengthOfMonth(); day++) {
+            int cell = start + day - 1, x = 60 + cell % 7 * 34, y = 420 + cell / 7 * 28;
+            if (day == today.getDayOfMonth()) canvas.fillRect(x - 2, y - 2, 28, 26, 0xffd4e7cc);
+            DesktopTheme.text(canvas, String.valueOf(day), x + (day < 10 ? 6 : 1), y + 17, 15, DesktopTheme.INK);
+        }
+    }
+
+    private static final class Dock extends ViewGroup {
+        Dock(Context context) { super(context); setId("desktop_dock"); }
+        @Override protected void onMeasure(int w, int h) {
+            setMeasuredDimension(MeasureSpec.getSize(w), MeasureSpec.getSize(h));
+            int cell = Math.max(1, (getMeasuredWidth() - 24) / Math.max(1, getChildCount()));
+            for (int i = 0; i < getChildCount(); i++) getChildAt(i).measure(
+                    MeasureSpec.makeMeasureSpec(cell, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(84, MeasureSpec.EXACTLY));
+        }
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int cell = Math.max(1, (getWidth() - 24) / Math.max(1, getChildCount()));
+            for (int i = 0; i < getChildCount(); i++) getChildAt(i).layout(12 + i * cell, 4, 12 + (i + 1) * cell, 88);
+        }
     }
 
     @Override protected void dispatchDraw(Canvas canvas) {

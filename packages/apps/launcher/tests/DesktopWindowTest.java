@@ -7,16 +7,16 @@ import com.android.view.*;
 public final class DesktopWindowTest {
     public static void main(String[] args) {
         Looper.prepareMainLooper();
-        LauncherManagementTest.setup();
+        LauncherSurface surface = DesktopLayoutTest.createSurface();
         final ViewRootImpl root = new ViewRootImpl(null, 0);
         WindowManager.LayoutParams attrs = new WindowManager.LayoutParams(640, 800);
         attrs.desktop = true;
         attrs.setTitle("Launcher desktop test");
-        root.setView(LauncherManagementTest.surface, attrs, null, 0);
+        root.setView(surface, attrs, null, 0);
         Handler handler = new Handler(message -> {
             try {
-                if (LauncherManagementTest.surface.getWidth() != 1280
-                        || LauncherManagementTest.surface.getHeight() != 800)
+                if (surface.getWidth() != 1280
+                        || surface.getHeight() != 800)
                     throw new AssertionError("Launcher does not fill native display");
                 int code = new ProcessBuilder(args[0], args[1]).inheritIO().start().waitFor();
                 if (code != 0) throw new AssertionError("Native desktop contract");

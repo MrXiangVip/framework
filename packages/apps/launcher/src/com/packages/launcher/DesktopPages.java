@@ -26,11 +26,11 @@ final class DesktopPages extends ViewGroup {
         super(context);
         if (pages.isEmpty()) throw new IllegalArgumentException("At least one page required");
         this.pages = pages;
-        mBackground = 0xffffffff;
+
         for (GridLayout grid : pages) addView(grid, new LayoutParams(-1, -1));
-        previous = new Button(context); previous.setId("previous_page"); previous.setText("<");
-        next = new Button(context); next.setId("next_page"); next.setText(">");
-        indicator = new TextView(context); indicator.setId("page_indicator");
+        previous = new PageButton(context); previous.setId("previous_page"); previous.setText("<");
+        next = new PageButton(context); next.setId("next_page"); next.setText(">");
+        indicator = new TextView(context); indicator.setId("page_indicator"); indicator.setTextColor(DesktopTheme.INK);
         if (pages.size() > 1) {
             addView(previous, new LayoutParams(72, 44));
             addView(indicator, new LayoutParams(120, 44));
@@ -39,6 +39,14 @@ final class DesktopPages extends ViewGroup {
         previous.setOnClickListener(v -> showPage(page - 1));
         next.setOnClickListener(v -> showPage(page + 1));
         updateIndicator();
+    }
+
+    private static final class PageButton extends Button {
+        PageButton(Context context) { super(context); mBackground = null; }
+        @Override protected void onDraw(Canvas canvas) {
+            if (isPressed()) canvas.fillRect(0, 0, getWidth(), getHeight(), 0x44ffffff);
+            canvas.drawText(getText(), getWidth() / 2 - 5, 29, 22, DesktopTheme.INK);
+        }
     }
 
     int currentPage() { return page; }
@@ -123,7 +131,7 @@ final class DesktopPages extends ViewGroup {
         return true;
     }
 
-    private int contentHeight() { return Math.max(0, getHeight() - (pages.size() > 1 ? 56 : 0)); }
+    private int contentHeight() { return Math.max(0, getHeight() - (pages.size() > 1 ? 40 : 0)); }
     private void layoutPages() {
         for (int i = 0; i < pages.size(); i++) {
             int x = (i - page) * getWidth() + offset;
@@ -143,13 +151,13 @@ final class DesktopPages extends ViewGroup {
     }
     @Override protected void onMeasure(int widthSpec, int heightSpec) {
         setMeasuredDimension(resolveSize(600, widthSpec), resolveSize(800, heightSpec));
-        int h = Math.max(0, getMeasuredHeight() - (pages.size() > 1 ? 56 : 0));
+        int h = Math.max(0, getMeasuredHeight() - (pages.size() > 1 ? 40 : 0));
         for (GridLayout grid : pages) grid.measure(
                 MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
         if (pages.size() > 1) for (View child : new View[]{previous, indicator, next})
             child.measure(MeasureSpec.makeMeasureSpec(Math.min(child.getLayoutParams().width, getMeasuredWidth() / 3), MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(44, MeasureSpec.EXACTLY));
+                    MeasureSpec.makeMeasureSpec(36, MeasureSpec.EXACTLY));
     }
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         if (changed && (dragging || settling)) {
@@ -160,11 +168,11 @@ final class DesktopPages extends ViewGroup {
         }
         layoutPages();
         if (pages.size() > 1) {
-            int y = contentHeight() + 6;
-            previous.layout(12, y, 12 + previous.getMeasuredWidth(), y + 44);
+            int y = contentHeight() + 2;
+            previous.layout(12, y, 12 + previous.getMeasuredWidth(), y + 36);
             int x = (getWidth() - indicator.getMeasuredWidth()) / 2;
-            indicator.layout(x, y, x + indicator.getMeasuredWidth(), y + 44);
-            next.layout(getWidth() - 12 - next.getMeasuredWidth(), y, getWidth() - 12, y + 44);
+            indicator.layout(x, y, x + indicator.getMeasuredWidth(), y + 36);
+            next.layout(getWidth() - 12 - next.getMeasuredWidth(), y, getWidth() - 12, y + 36);
         }
     }
 }
