@@ -15,6 +15,7 @@ final class DesktopPages extends ViewGroup {
     final Button previous, next;
     final TextView indicator;
     private final List<GridLayout> pages;
+    private final int applicationCount;
     private int page, downX, downY, lastX, offset;
     private boolean tracking, dragging, vertical, settling;
     private long lastSample, animationStart;
@@ -26,6 +27,10 @@ final class DesktopPages extends ViewGroup {
         super(context);
         if (pages.isEmpty()) throw new IllegalArgumentException("At least one page required");
         this.pages = pages;
+        int count = 0;
+        for (GridLayout grid : pages) for (int i = 0; i < grid.getChildCount(); i++)
+            if (grid.getChildAt(i) instanceof AppIconView) count++;
+        applicationCount = count;
 
         for (GridLayout grid : pages) addView(grid, new LayoutParams(-1, -1));
         previous = new PageButton(context); previous.setId("previous_page"); previous.setText("<");
@@ -50,6 +55,33 @@ final class DesktopPages extends ViewGroup {
     }
 
     int currentPage() { return page; }
+    int pageCount() { return pages.size(); }
+    void jumpToPage(int requested) {
+        super.dispatchTouchEvent(new MotionEvent(MotionEvent.ACTION_CANCEL, 0, 0));
+        tracking = dragging = vertical = settling = false;
+        page = Math.max(0, Math.min(requested, pages.size() - 1)); offset = 0;
+        layoutPages(); updateIndicator(); invalidate();
+    }
+    AppIconView iconAt(int x, int y) {
+        if (settling || y < 0 || y >= contentHeight() || x < 0 || x >= getWidth()) return null;
+        GridLayout grid = pages.get(page);
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            View child = grid.getChildAt(i);
+            if (child instanceof AppIconView && ((AppIconView) child).hitContent(x - child.getLeft(), y - child.getTop())) return (AppIconView) child;
+        }
+        return null;
+    }
+    int dropIndex(int x, int y) {
+        if (settling || y < 0 || y >= contentHeight()) return -1;
+        GridLayout grid = pages.get(page);
+        if (!(grid instanceof DesktopGrid)) return -1;
+        int slot = ((DesktopGrid) grid).slotAt(x, y);
+        return slot < 0 || applicationCount == 0 ? -1
+                : Math.min(applicationCount - 1, page * DesktopLayout.PAGE_SIZE + slot);
+    }
+    int[] dropBounds(int index) {
+        return ((DesktopGrid) pages.get(page)).slotBounds(index - page * DesktopLayout.PAGE_SIZE);
+    }
     boolean isSettling() { return settling; }
     void showPage(int requested) {
         if (settling) return;

@@ -7,6 +7,17 @@ import com.android.widget.GridLayout;
 /** Nine stable positions per page; sparse pages never enlarge their icons. */
 final class DesktopGrid extends GridLayout {
     DesktopGrid(Context context) { super(context); }
+    int[] slotBounds(int slot) {
+        int cellHeight = Math.max(1, Math.min(164, getHeight() / 3));
+        int column = Math.max(0, Math.min(8, slot)) % 3, row = Math.max(0, Math.min(8, slot)) / 3;
+        return new int[]{column * getWidth() / 3, row * cellHeight,
+                (column + 1) * getWidth() / 3, (row + 1) * cellHeight};
+    }
+    int slotAt(int x, int y) {
+        if (x < 0 || x >= getWidth() || y < 0 || y >= getHeight()) return -1;
+        int row = y / Math.max(1, Math.min(164, getHeight() / 3));
+        return row >= 3 ? 8 : row * 3 + Math.min(2, x * 3 / Math.max(1, getWidth()));
+    }
     @Override protected void onMeasure(int w, int h) {
         int width = MeasureSpec.getSize(w), height = MeasureSpec.getSize(h);
         setMeasuredDimension(width, height);

@@ -15,6 +15,24 @@ final class LauncherSurface extends ViewGroup {
     }
     private View desktop;
     private final Button disabled, refresh;
+    private final DesktopDrag drag;
+    interface DropListener { void drop(String id, boolean fromDock, boolean intoDock, int index); }
+    private DropListener dropListener;
+    void setDropListener(DropListener listener) { dropListener = listener; }
+    void commitDrop(String id, boolean fromDock, boolean intoDock, int index) {
+        if (dropListener != null) dropListener.drop(id, fromDock, intoDock, index);
+    }
+    DesktopPages desktopPages() { return desktop instanceof DesktopPages ? (DesktopPages) desktop : null; }
+    ViewGroup dockView() { return dock; }
+    // Keep existing shortcuts visible on a narrower screen; do not discard saved pins.
+    int dockCapacity() { return Math.max(1, (getMeasuredWidth() - 56) / 88); }
+    int dockSlots() {
+        return Math.max(dock.getChildCount(), Math.min(dockCapacity(),
+                Math.max(DesktopLayout.DEFAULT_DOCK_SIZE, dock.getChildCount() + 1)));
+    }
+    int currentPage() { return desktopPages() == null ? 0 : desktopPages().currentPage(); }
+    void cancelDrag() { drag.cancel(); }
+    void advanceDrag(long now) { drag.advance(now); }
     private final Menu menu;
     private final Dock dock;
     private java.awt.image.BufferedImage chrome;
@@ -24,6 +42,7 @@ final class LauncherSurface extends ViewGroup {
     private int desktopLeft() { return wide() ? 360 : 20; }
     void setAppCount(int count) { appCount = count; invalidate(); }
     void setDock(List<AppIconView> icons) {
+        drag.cancel();
         while (dock.getChildCount() > 0) dock.removeView(dock.getChildAt(0));
         for (AppIconView icon : icons) { icon.setDockStyle(); dock.addView(icon, new LayoutParams(-2, -2)); }
         chrome = null; requestLayout(); invalidate();
@@ -36,6 +55,7 @@ final class LauncherSurface extends ViewGroup {
         refresh = button(context, "refresh_apps", "刷新", reload);
         menu = new Menu(context, actions);
         dock = new Dock(context);
+        drag = new DesktopDrag(this);
         addView(dock, new LayoutParams(-2, -2));
         addView(disabled, new LayoutParams(-2, -2)); addView(refresh, new LayoutParams(-2, -2));
         TextView loading = new TextView(context); loading.setText("正在读取应用…"); setDesktop(loading);
@@ -54,6 +74,7 @@ final class LauncherSurface extends ViewGroup {
     }
 
     void setDesktop(View view) {
+        drag.cancel();
         if (desktop != null) removeView(desktop);
         desktop = view; addView(view, 0, new LayoutParams(-1, -1));
     }
@@ -88,13 +109,15 @@ final class LauncherSurface extends ViewGroup {
     }
 
     private void showMenu() {
+        drag.cancel();
         if (menu.getParent() == null) addView(menu, new LayoutParams(-1, -1));
         menu.update(); requestLayout(); invalidate();
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
-        if (busy) return true;
-        if (menu.getParent() != null) { menu.dispatchTouchEvent(event); return true; }
+        if (busy) { drag.cancel(); return true; }
+        if (menu.getParent() != null) { drag.cancel(); menu.dispatchTouchEvent(event); return true; }
+        if (drag.dispatch(event)) return true;
         return super.dispatchTouchEvent(event);
     }
 
@@ -105,10 +128,15 @@ final class LauncherSurface extends ViewGroup {
             else menu.dispatchKeyEvent(event);
             return true;
         }
+        if (drag.captured() && event.getType() == KeyEvent.DOWN && event.getValue() == KeyEvent.ESCAPE) {
+            drag.cancel();
+            return true;
+        }
         if (event.getType() == KeyEvent.DOWN && desktop instanceof DesktopPages) {
             DesktopPages pages = (DesktopPages) desktop;
             if (event.getValue() == KeyEvent.LEFT || event.getValue() == KeyEvent.RIGHT) {
-                pages.showPage(pages.currentPage() + (event.getValue() == KeyEvent.RIGHT ? 1 : -1));
+                int requested = pages.currentPage() + (event.getValue() == KeyEvent.RIGHT ? 1 : -1);
+                if (drag.captured()) pages.jumpToPage(requested); else pages.showPage(requested);
                 return true;
             }
         }
@@ -120,18 +148,18 @@ final class LauncherSurface extends ViewGroup {
         int width = getMeasuredWidth(), height = getMeasuredHeight();
         desktop.measure(MeasureSpec.makeMeasureSpec(Math.max(1, width - desktopLeft() - 20), MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(Math.max(1, height - 130 - desktopTop()), MeasureSpec.EXACTLY));
-        int buttonWidth = Math.min(124, Math.max(66, (width - 150) / 2));
+        int buttonWidth = Math.min(124, Math.max(66, (width - 80) / 2));
         for (View view : new View[]{disabled, refresh}) view.measure(
                 MeasureSpec.makeMeasureSpec(buttonWidth, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(36, MeasureSpec.EXACTLY));
-        dock.measure(MeasureSpec.makeMeasureSpec(Math.max(1, Math.min(width - 32, dock.getChildCount() * 88 + 32)), MeasureSpec.EXACTLY),
+        dock.measure(MeasureSpec.makeMeasureSpec(Math.max(1, Math.min(width - 32, dockSlots() * 88 + 24)), MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(92, MeasureSpec.EXACTLY));
         if (menu.getParent() != null) menu.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
     }
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        if (changed) chrome = null;
+        if (changed) { chrome = null; drag.cancel(); }
         int width = getWidth(), height = getHeight(), buttonWidth = disabled.getMeasuredWidth();
         desktop.layout(desktopLeft(), desktopTop(), width - 20, Math.max(desktopTop() + 1, height - 130));
         disabled.layout(width - buttonWidth * 2 - 36, 22, width - buttonWidth - 36, 58);
@@ -151,7 +179,7 @@ final class LauncherSurface extends ViewGroup {
                 g.fillRoundRect(40, 112, 280, 192, 28, 28);
                 g.fillRoundRect(40, 324, 280, 290, 28, 28);
             }
-            if (dock.getChildCount() > 0) {
+            if (dock.getWidth() > 0) {
                 g.setColor(new java.awt.Color(0xbfe8efe0, true));
                 g.fillRoundRect(dock.getLeft(), dock.getTop(), dock.getWidth(), dock.getHeight(), 32, 32);
             }
@@ -159,8 +187,13 @@ final class LauncherSurface extends ViewGroup {
         }
         canvas.drawImage(chrome, 0, 0, getWidth(), getHeight());
         DesktopTheme.text(canvas, "山野桌面", 28, 45, 23, DesktopTheme.INK);
-        DesktopTheme.text(canvas, "应用", desktopLeft() + 12, desktopTop() - 18, 21, DesktopTheme.INK);
-        DesktopTheme.text(canvas, appCount + " 个应用", desktopLeft() + 76, desktopTop() - 18, 14, DesktopTheme.MUTED);
+        if (drag.moving()) {
+            DesktopTheme.text(canvas, "拖动图标 · 边缘停留翻页", desktopLeft() + 12, desktopTop() - 18, 16, DesktopTheme.INK);
+            DesktopTheme.text(canvas, "拖入 Dock 固定 · 拖回应用区移除快捷方式 · Esc 取消", Math.max(20, getWidth() / 2 - 180), getHeight() - 118, 13, 0xffe8efe0);
+        } else {
+            DesktopTheme.text(canvas, "应用", desktopLeft() + 12, desktopTop() - 18, 21, DesktopTheme.INK);
+            DesktopTheme.text(canvas, appCount + " 个应用", desktopLeft() + 76, desktopTop() - 18, 14, DesktopTheme.MUTED);
+        }
         if (wide()) drawWidgets(canvas);
     }
 
@@ -181,22 +214,31 @@ final class LauncherSurface extends ViewGroup {
         }
     }
 
-    private static final class Dock extends ViewGroup {
+    private final class Dock extends ViewGroup {
         Dock(Context context) { super(context); setId("desktop_dock"); }
         @Override protected void onMeasure(int w, int h) {
             setMeasuredDimension(MeasureSpec.getSize(w), MeasureSpec.getSize(h));
-            int cell = Math.max(1, (getMeasuredWidth() - 24) / Math.max(1, getChildCount()));
+            int cell = Math.max(1, (getMeasuredWidth() - 24) / Math.max(1, dockSlots()));
             for (int i = 0; i < getChildCount(); i++) getChildAt(i).measure(
                     MeasureSpec.makeMeasureSpec(cell, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(84, MeasureSpec.EXACTLY));
         }
         @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
-            int cell = Math.max(1, (getWidth() - 24) / Math.max(1, getChildCount()));
+            int cell = Math.max(1, (getWidth() - 24) / Math.max(1, dockSlots()));
             for (int i = 0; i < getChildCount(); i++) getChildAt(i).layout(12 + i * cell, 4, 12 + (i + 1) * cell, 88);
         }
     }
 
     @Override protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
+        if (drag.moving() && !busy && menu.getParent() == null && dock.getChildCount() < dockSlots()) {
+            int cell = Math.max(1, (dock.getWidth() - 24) / dockSlots());
+            for (int i = dock.getChildCount(); i < dockSlots(); i++) {
+                int x = dock.getLeft() + 12 + i * cell;
+                canvas.strokeRect(x + 8, dock.getTop() + 18, Math.max(1, cell - 16), 48, 0x88708f7d);
+                canvas.drawText("+", x + cell / 2 - 5, dock.getTop() + 49, 20, DesktopTheme.MUTED);
+            }
+        }
+        if (!busy) drag.draw(canvas);
         if (busy) {
             canvas.fillRect(0, 0, getWidth(), getHeight(), 0xeef4f6fa);
             canvas.drawText("正在处理，请稍候…", 24, Math.max(40, getHeight() / 2), 20, 0xff202124);

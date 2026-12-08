@@ -14,6 +14,13 @@ public class Launcher extends Activity {
     private LauncherSurface surface;
     private Handler ui;
     private boolean destroyed;
+    private DesktopLayout layout;
+    private boolean layoutRead;
+    private boolean layoutWritable = true;
+    private DesktopLayoutStore layoutStore;
+    private List<LauncherActivityInfo> appEntries = Collections.emptyList();
+    // Short file writes run separately from potentially stalled AMS requests.
+    private final ExecutorService layoutIO = Executors.newSingleThreadExecutor(r -> new Thread(r, "launcher-layout"));
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
         Thread worker = new Thread(r, "launcher-management"); worker.setDaemon(true); return worker;
     });
@@ -26,6 +33,15 @@ public class Launcher extends Activity {
             public void disabled() { refresh(true, null, null); }
             public void change(LauncherActivityInfo app, String action) { changeApp(app, action); }
         }, () -> refresh(false, null, null));
+        layoutStore = DesktopLayoutStore.userStore();
+        surface.setDropListener((id, fromDock, intoDock, index) -> {
+            if (layout == null || surface.busy || destroyed) return;
+            try {
+                if (layout.drop(id, fromDock, intoDock, index, surface.dockCapacity())) {
+                    buildDesktop(appEntries); layoutWritable = true; saveLayout();
+                }
+            } catch (IllegalStateException error) { toast(error.getMessage()); }
+        });
         setContentView(surface);
         refresh(false, null, null);
         tickClock();
@@ -42,11 +58,18 @@ public class Launcher extends Activity {
 
     private void refresh(boolean disabledPage, Runnable operation, String success) {
         if (surface.busy || destroyed) return;
-        surface.busy = true; surface.invalidate();
+        surface.cancelDrag(); surface.busy = true; surface.invalidate();
         io.execute(() -> {
             List<LauncherActivityInfo> apps = null, disabled = null;
             String error = null;
             boolean changed = false;
+            DesktopLayout restored = null;
+            String layoutWarning = null;
+            if (!layoutRead) {
+                try { restored = layoutStore.load(); }
+                catch (java.io.IOException errorReading) { layoutWarning = "布局读取失败，暂用默认布局：" + errorReading.getMessage(); }
+                layoutRead = true;
+            }
             try {
                 if (operation != null) { operation.run(); changed = true; }
                 apps = ActivityManagerClient.getLauncherActivities();
@@ -56,10 +79,17 @@ public class Launcher extends Activity {
                 Log.w(error);
             }
             final List<LauncherActivityInfo> entries = apps, hidden = disabled;
-            final String failure = error;
+            final String failure = error, warning = layoutWarning;
+            final DesktopLayout initialLayout = restored;
             ui.sendMessage(ui.obtainMessage(1, (Runnable) () -> {
                 surface.busy = false;
-                if (entries != null) buildDesktop(entries);
+                if (layout == null) layout = initialLayout == null ? new DesktopLayout() : initialLayout;
+                if (warning != null) layoutWritable = false;
+                if (entries != null) {
+                    buildDesktop(entries);
+                    if (layoutWritable) saveLayout();
+                }
+                if (warning != null) toast(warning);
                 if (failure != null) { surface.closeMenu(); toast(failure); }
                 else {
                     if (disabledPage) surface.showDisabled(hidden); else surface.closeMenu();
@@ -71,37 +101,42 @@ public class Launcher extends Activity {
     }
 
     private void buildDesktop(List<LauncherActivityInfo> apps) {
+        int selectedPage = surface.currentPage();
+        appEntries = new ArrayList<>(apps);
+        layout.reconcile(apps);
+        Map<String, LauncherActivityInfo> byId = new HashMap<>();
+        for (LauncherActivityInfo app : apps) byId.put(app.activityName, app);
         List<GridLayout> grids = new ArrayList<>();
-        int count = Math.max(1, (apps.size() + 8) / 9);
+        List<String> order = layout.order();
+        int count = Math.max(1, (order.size() + DesktopLayout.PAGE_SIZE - 1) / DesktopLayout.PAGE_SIZE);
         for (int page = 0; page < count; page++) {
             GridLayout grid = new DesktopGrid(this);
-            for (int i = page * 9; i < Math.min(apps.size(), (page + 1) * 9); i++) {
-                final LauncherActivityInfo info = apps.get(i);
-                AppIconView icon = createIcon(info);
-                grid.addView(icon, new ViewGroup.LayoutParams(-2, -2));
-            }
+            for (int i = page * DesktopLayout.PAGE_SIZE; i < Math.min(order.size(), (page + 1) * DesktopLayout.PAGE_SIZE); i++)
+                grid.addView(createIcon(byId.get(order.get(i))), new ViewGroup.LayoutParams(-2, -2));
             if (apps.isEmpty()) {
                 TextView empty = new TextView(this); empty.setText("没有可用应用");
                 grid.addView(empty, new ViewGroup.LayoutParams(-2, -2));
             }
             grids.add(grid);
         }
-        surface.setDesktop(new DesktopPages(this, grids));
+        DesktopPages pages = new DesktopPages(this, grids);
+        pages.jumpToPage(selectedPage);
+        surface.setDesktop(pages);
         List<AppIconView> shortcuts = new ArrayList<>();
-        Set<String> pinned = new HashSet<>();
-        for (String category : new String[]{"browser", "filebrowser", "video", "calendar", "clock", "camera"}) {
-            for (LauncherActivityInfo app : apps) {
-                if (app.packageName.toLowerCase(Locale.ROOT).contains(category) && pinned.add(app.activityName)) {
-                    shortcuts.add(createIcon(app)); break;
-                }
-            }
-        }
-        for (LauncherActivityInfo app : apps) {
-            if (shortcuts.size() >= 6) break;
-            if (pinned.add(app.activityName)) shortcuts.add(createIcon(app));
-        }
+        for (String id : layout.dock()) shortcuts.add(createIcon(byId.get(id)));
         surface.setDock(shortcuts);
-        surface.setAppCount(apps.size());
+        surface.setAppCount(order.size());
+    }
+
+    private void saveLayout() {
+        DesktopLayout snapshot = layout.snapshot();
+        layoutIO.execute(() -> {
+            try { layoutStore.save(snapshot); }
+            catch (java.io.IOException error) {
+                Log.w("Desktop layout not saved: " + error.getMessage());
+                ui.sendMessage(ui.obtainMessage(1, (Runnable) () -> toast("布局保存失败，本次调整仅在当前会话有效：" + error.getMessage())));
+            }
+        });
     }
 
     private AppIconView createIcon(LauncherActivityInfo info) {
@@ -130,7 +165,9 @@ public class Launcher extends Activity {
 
     @Override protected void onDestroy() {
         destroyed = true;
+        if (surface != null) surface.cancelDrag();
         io.shutdownNow();
+        layoutIO.shutdown(); // Drain already queued immutable snapshots on normal destruction.
         if (ui != null) { ui.removeMessages(1); ui.removeMessages(2); }
         super.onDestroy();
     }

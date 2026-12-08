@@ -37,13 +37,13 @@ Launcher opens as a screen-sized desktop background. The first version provides:
   pending updates are removed when the Activity is destroyed.
 - Stable three-by-three application pages using real installed APK icons and labels.
   Sparse pages keep the same icon positions and sizes; long labels are truncated.
-- A translucent Dock with up to six real application shortcuts. Browser, file
+- A translucent Dock with capacity based on screen width. Browser, file
   browser, video, calendar, clock and camera are preferred when installed; remaining
   positions use other available apps. Shortcuts are rebuilt after package refresh,
   deletion, disabling or re-enabling. Dock icons share the desktop launch and
-  right-click management behavior. This version does not persist custom pinning
-  or show running-task indicators.
-- Left/right arrow keys, paging buttons and horizontal mouse drags to switch pages.
+  right-click management behavior. Custom pinning and icon order are persisted (see Desktop editing below).
+  Running-task indicators are not implemented.
+- Left/right arrow keys, paging buttons and horizontal mouse drags on blank areas to switch pages.
   Escape dismisses the application menu. The top-right controls refresh the app list
   and open disabled-application recovery.
 
@@ -51,6 +51,51 @@ Rebuild the framework (including JNI) and start the system with `bash build.sh`.
 The Dock uses installed application entries; it never creates placeholder launch
 buttons for applications that are absent. Cards show local calendar information,
 not weather or synced appointments.
+
+## Desktop editing
+
+Drag icons directly on the desktop; there is no edit button or separate editing mode.
+A click launches the app; moving at least 8 pixels starts a drag instead.
+
+- Drag an application onto a grid position to insert it there; neighboring icons
+  shift to make room. Pages remain compact, with nine applications per page.
+- Hold a dragged icon in the left/right 28-pixel edge of the application area for
+  600 ms to turn to an existing adjacent page. Drop in that page to move the app.
+  Arrow keys also switch pages while dragging.
+- Drag an app into an empty Dock position to pin a shortcut. Drag Dock shortcuts
+  to reorder them. The Dock capacity follows screen width (88 pixels per icon, with outer/inner margins);
+  a Dock that fills the available width rejects new shortcuts with a message.
+  Resizing to a narrower screen preserves existing shortcuts and compresses their spacing.
+- Drag a Dock shortcut back into the application grid to unpin it and position
+  the app there. All applications remain available in the grid whether pinned
+  or not. An empty Dock remains a visible drop zone.
+- Dragging never launches an app. Escape cancels the current drag.
+  Losing focus, resizing, refreshing, or dropping outside
+  the grid/Dock cancels a drag. Right-click management remains available.
+
+The layout is stored in `~/.framework/launcher-layout.properties`; override it
+with the JVM property `-Dframework.launcher.layout=/path/to/layout.properties`.
+Positions are based on activity component IDs, not labels or screen pixels, so
+resizing does not change their order. Refresh/restart preserves custom order and
+Dock entries. Removed or disabled apps are removed from both lists; newly
+installed or re-enabled apps append to the grid. Dock defaults are chosen only
+for a new profile: deliberately empty or partially filled Docks are not refilled.
+The visible page is retained during dragging/refresh and clamped if pages disappear;
+a fresh Launcher starts on page one.
+
+Layout reads and writes run off the UI thread. Saves use immutable snapshots on
+one dedicated writer, flush a temporary file and replace the previous file
+atomically where supported. Pending saves drain on normal Activity destruction.
+Only a valid released drag changes the model. A failed save shows a Toast and
+keeps the current session usable; a forced process kill can lose a pending save.
+A malformed/unsupported layout falls back to defaults with a warning; automatic
+refreshes leave that file untouched until the user commits a new edit.
+
+The gesture/store regressions run with `tests/run-tests.sh` below. Native edit
+input, cross-page drops and persistence run with `tests/run-desktop-tests.sh`.
+Editing screenshots: `out/launcher-tests/desktop-edit-drag.png`,
+`desktop-edit-page-two.png`, `desktop-edit-empty-dock.png`,
+`native-desktop-edit-drag.png` and `native-desktop-edit-saved.png`.
 
 The desktop supports horizontal swipes (or left-button mouse drags) across icons
 and empty grid space to change pages. Each page holds nine apps. Drag at least

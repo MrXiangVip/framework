@@ -15,11 +15,18 @@ import javax.imageio.ImageIO;
 /** Icon and label from the target APK; no target application classes are loaded. */
 final class AppIconView extends View {
     private final LauncherActivityInfo info;
+    String componentId() { return info.activityName; }
     private BufferedImage image;
     private BufferedImage tile;
     private boolean dockStyle;
     void setDockStyle() { dockStyle = true; }
     int iconSize() { return Math.max(0, Math.min(dockStyle ? 48 : 76, Math.min(getWidth() - 20, getHeight() - (dockStyle ? 28 : 30)))); }
+    boolean hitContent(int x, int y) {
+        int halfWidth = Math.min(getWidth() / 2, Math.max(iconSize() / 2 + 8,
+                (int) com.android.graphics.FontManager.measureText(info.label, dockStyle ? 12 : 15) / 2 + 6));
+        return x >= getWidth() / 2 - halfWidth && x < getWidth() / 2 + halfWidth
+                && y >= iconTop() - 6 && y < Math.min(getHeight(), iconTop() + iconSize() + 28);
+    }
     int iconTop() { return Math.max(4, (getHeight() - iconSize() - (dockStyle ? 20 : 26)) / 2); }
 
 

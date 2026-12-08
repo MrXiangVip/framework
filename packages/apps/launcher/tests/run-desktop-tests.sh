@@ -9,7 +9,7 @@ DESKTOP_TEST_JDK="$(dirname "$(dirname "$(readlink -f "$(command -v javac)")")")
 gcc -fPIC -shared -I"$DESKTOP_TEST_JDK/include" -I"$DESKTOP_TEST_JDK/include/linux" -Iout/desktop-tests -o out/desktop-tests/libwindow.so base/com/android/XWindow.c -lX11
 gcc -Wall -Wextra -o out/desktop-tests/desktop-window packages/apps/launcher/tests/desktop-window.c -lX11
 DESKTOP_TEST_CP='out/framework/classes:out/system/app/launcher/launcher.apk:out/desktop-tests:libs/*'
-javac -encoding UTF-8 -cp "$DESKTOP_TEST_CP" -d out/desktop-tests packages/apps/launcher/tests/DesktopLayoutTest.java packages/apps/launcher/tests/DesktopWindowTest.java tests/com/android/wm/WindowSizeTest.java tests/com/android/view/WindowAttributesTest.java
+javac -encoding UTF-8 -cp "$DESKTOP_TEST_CP" -d out/desktop-tests packages/apps/launcher/tests/DesktopLayoutTest.java packages/apps/launcher/tests/DesktopEditingTest.java packages/apps/launcher/tests/NativeDesktopEditingTest.java packages/apps/launcher/tests/DesktopWindowTest.java tests/com/android/wm/WindowSizeTest.java tests/com/android/view/WindowAttributesTest.java
 java -Djava.awt.headless=true -cp "$DESKTOP_TEST_CP" com.android.wm.WindowSizeTest
 java -Djava.awt.headless=true -cp "$DESKTOP_TEST_CP" com.android.view.WindowAttributesTest
 xvfb-run -a -s '-screen 0 1280x800x24' java -Djava.awt.headless=true -Djava.library.path=out/desktop-tests -cp "$DESKTOP_TEST_CP" com.packages.launcher.DesktopWindowTest "$PWD/out/desktop-tests/desktop-window" "$PWD/out/desktop-tests/desktop.ppm"
@@ -26,3 +26,6 @@ rows = b''.join(b'\0' + pixels[y*width*3:(y+1)*width*3] for y in range(height))
 with open('out/desktop-tests/desktop.png', 'wb') as target:
     target.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
 PY
+
+gcc -Wall -Wextra -O2 -o out/desktop-tests/desktop-drag-driver packages/apps/launcher/tests/desktop-drag-driver.c -lX11
+xvfb-run -a -s '-screen 0 1280x800x24' java -Djava.awt.headless=true -Djava.library.path=out/desktop-tests -cp "$DESKTOP_TEST_CP" com.packages.launcher.NativeDesktopEditingTest "$PWD/out/desktop-tests/desktop-drag-driver"
