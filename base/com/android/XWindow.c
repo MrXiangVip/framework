@@ -17,7 +17,7 @@ typedef struct {
     GC gc;
     XImage *frame_image;
     Atom delete_window, wm_state, net_wm_state, net_wm_hidden;
-    int minimized;
+    int minimized, desktop;
     XIM input_method;
     XIC input_context;
     unsigned char *text;
@@ -72,8 +72,41 @@ static void fail(JNIEnv *env, const char *message) {
     if (type) (*env)->ThrowNew(env, type, message);
 }
 
+/* Set the desktop role before mapping so a WM never decorates/raises Launcher
+ * as an ordinary application. Do not use override_redirect: the WM must manage it. */
+static void configure_desktop(XSurface *s, int enabled) {
+    s->desktop = enabled;
+    Display *d = s->display;
+    Window root = DefaultRootWindow(d);
+    Atom role = XInternAtom(d, enabled ? "_NET_WM_WINDOW_TYPE_DESKTOP" : "_NET_WM_WINDOW_TYPE_NORMAL", False);
+    XChangeProperty(d, s->window, XInternAtom(d, "_NET_WM_WINDOW_TYPE", False),
+        XA_ATOM, 32, PropModeReplace, (unsigned char *)&role, 1);
+    /* Motif decoration hint also works with older non-EWMH window managers. */
+    unsigned long decorations[5] = {2, 0, 0, 0, 0};
+    Atom motif = XInternAtom(d, "_MOTIF_WM_HINTS", False);
+    if (enabled) {
+        XChangeProperty(d, s->window, motif, motif, 32, PropModeReplace,
+            (unsigned char *)decorations, 5);
+        XWindowAttributes bounds;
+        XGetWindowAttributes(d, root, &bounds);
+        XMoveResizeWindow(d, s->window, 0, 0, bounds.width, bounds.height);
+        s->width = bounds.width; s->height = bounds.height;
+        XLowerWindow(d, s->window);
+    } else XDeleteProperty(d, s->window, motif);
+    XSelectInput(d, root, enabled ? StructureNotifyMask : NoEventMask);
+}
+
+JNIEXPORT void JNICALL Java_com_android_wm_XWindow_nativeDesktop
+  (JNIEnv *env, jclass type, jlong handle, jboolean enabled) {
+    (void)env; (void)type;
+    XSurface *s = (XSurface *)(intptr_t)handle;
+    if (!s || s->destroyed || s->closing || s->desktop == !!enabled) return;
+    configure_desktop(s, enabled);
+    XFlush(s->display);
+}
+
 JNIEXPORT jlong JNICALL Java_com_android_wm_XWindow_nativeOpen
-  (JNIEnv *env, jclass type, jint width, jint height, jbyteArray title) {
+  (JNIEnv *env, jclass type, jint width, jint height, jbyteArray title, jboolean desktop) {
     (void)type;
     if (width <= 0 || height <= 0) { fail(env, "Invalid X11 window size"); return 0; }
     /* The Java object serializes display access; XInitThreads also enables Xlib thread bookkeeping. */
@@ -129,7 +162,9 @@ JNIEXPORT jlong JNICALL Java_com_android_wm_XWindow_nativeOpen
     s->im_registered = XRegisterIMInstantiateCallback(s->display, NULL, NULL, NULL,
         open_input_method, (XPointer)s);
     open_input_method(s->display, (XPointer)s, NULL);
+    if (desktop) configure_desktop(s, 1);
     XMapWindow(s->display, s->window);
+    if (desktop) XLowerWindow(s->display, s->window);
     XFlush(s->display);
     return (jlong)(intptr_t)s;
 }
@@ -235,6 +270,14 @@ JNIEXPORT jintArray JNICALL Java_com_android_wm_XWindow_nativePoll
             }
         }
         if (event.type == Expose) { kind = 1; x = s->width; y = s->height; }
+        if (event.type == ConfigureNotify && event.xconfigure.window == DefaultRootWindow(s->display)) {
+            if (s->desktop) {
+                XMoveResizeWindow(s->display, s->window, 0, 0,
+                    event.xconfigure.width, event.xconfigure.height);
+                XFlush(s->display);
+            }
+            continue;
+        }
         if (event.type == ConfigureNotify) {
             s->width = event.xconfigure.width; s->height = event.xconfigure.height;
             kind = 1; x = s->width; y = s->height;

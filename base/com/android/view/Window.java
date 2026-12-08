@@ -27,6 +27,7 @@ public abstract  class Window {
         mAttributes.y = attrs.y;
         mAttributes.gravity = attrs.gravity;
         mAttributes.fullscreen = attrs.fullscreen;
+        mAttributes.desktop = attrs.desktop;
         mAttributes.setTitle(attrs.getTitle());
         if (mCallback != null) mCallback.onWindowAttributesChanged(mAttributes);
     }
@@ -41,6 +42,11 @@ public abstract  class Window {
     }
     public void setFullscreen(boolean fullscreen) {
         mAttributes.fullscreen = fullscreen;
+        if (mCallback != null) mCallback.onWindowAttributesChanged(mAttributes);
+    }
+    /** Fill the X11 desktop without covering ordinary application windows. */
+    public void setDesktop(boolean desktop) {
+        mAttributes.desktop = desktop;
         if (mCallback != null) mCallback.onWindowAttributesChanged(mAttributes);
     }
     private String TAG="Window.";

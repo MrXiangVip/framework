@@ -38,6 +38,7 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
             mWindowAttributes.width = attrs.width;
             mWindowAttributes.height = attrs.height;
             mWindowAttributes.fullscreen = attrs.fullscreen;
+            mWindowAttributes.desktop = attrs.desktop;
             mWindowAttributes.setTitle(attrs.getTitle());
 
         }
@@ -45,9 +46,9 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
         resolveWindowSize();
 //      1.创建窗口
         if (mWindow == null) {
-            mWindow = new XWindow(mWidth, mHeight, mWindowAttributes.getTitle());
+            mWindow = new XWindow(mWidth, mHeight, mWindowAttributes.getTitle(), mWindowAttributes.desktop);
         }
-        mWindow.setFullscreen(mWindowAttributes.fullscreen);
+        mWindow.setFullscreen(mWindowAttributes.fullscreen && !mWindowAttributes.desktop);
 //      2.将图像画到窗口上
         requestLayout();
 
@@ -87,15 +88,19 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
         mWindowAttributes.width = attrs.width;
         mWindowAttributes.height = attrs.height;
         mWindowAttributes.fullscreen = attrs.fullscreen;
+        mWindowAttributes.desktop = attrs.desktop;
         mWindowAttributes.x = attrs.x;
         mWindowAttributes.y = attrs.y;
         mWindowAttributes.setTitle(attrs.getTitle());
-        if (mWindow != null) mWindow.setFullscreen(attrs.fullscreen);
+        if (mWindow != null) {
+            mWindow.setDesktop(attrs.desktop);
+            mWindow.setFullscreen(attrs.fullscreen && !attrs.desktop);
+        }
         requestLayout();
     }
     private void resolveWindowSize() {
         int[] display = XWindow.getDisplaySize();
-        if (mWindow != null && mWindowAttributes.fullscreen) { mWindowSizeDirty = false; return; }
+        if (mWindow != null && (mWindowAttributes.fullscreen || mWindowAttributes.desktop)) { mWindowSizeDirty = false; return; }
         int[] size = computeWindowSize(
                 mView, mWindowAttributes, display[0], display[1]);
         if (mWindow != null && (size[0] != mWidth || size[1] != mHeight))
@@ -108,8 +113,8 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
                                    int availableWidth, int availableHeight) {
         if (availableWidth <= 0 || availableHeight <= 0)
             throw new IllegalArgumentException("Display area must be positive");
-        int widthSpec = makeWindowMeasureSpec(params.width, availableWidth);
-        int heightSpec = makeWindowMeasureSpec(params.height, availableHeight);
+        int widthSpec = makeWindowMeasureSpec(params.desktop ? -1 : params.width, availableWidth);
+        int heightSpec = makeWindowMeasureSpec(params.desktop ? -1 : params.height, availableHeight);
         view.measure(widthSpec, heightSpec);
         // X11 windows require at least one pixel, even for empty WRAP_CONTENT views.
         return new int[] { Math.max(1, Math.min(availableWidth, view.getMeasuredWidth())),
@@ -145,7 +150,7 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
         long begin=mFrameTimings==null?0:System.nanoTime();
         if (mWindowSizeDirty) resolveWindowSize();
         if (mWindow == null) {
-            mWindow = new XWindow(mWidth, mHeight, mWindowAttributes.getTitle());
+            mWindow = new XWindow(mWidth, mHeight, mWindowAttributes.getTitle(), mWindowAttributes.desktop);
         }
         if (mFrameBuffer == null || mFrameBuffer.getWidth() != mWidth
                 || mFrameBuffer.getHeight() != mHeight) {

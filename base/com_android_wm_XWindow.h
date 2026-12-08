@@ -10,10 +10,10 @@ extern "C" {
 /*
  * Class:     com_android_wm_XWindow
  * Method:    nativeOpen
- * Signature: (II[B)J
+ * Signature: (II[BZ)J
  */
 JNIEXPORT jlong JNICALL Java_com_android_wm_XWindow_nativeOpen
-  (JNIEnv *, jclass, jint, jint, jbyteArray);
+  (JNIEnv *, jclass, jint, jint, jbyteArray, jboolean);
 
 /*
  * Class:     com_android_wm_XWindow
@@ -22,6 +22,22 @@ JNIEXPORT jlong JNICALL Java_com_android_wm_XWindow_nativeOpen
  */
 JNIEXPORT jintArray JNICALL Java_com_android_wm_XWindow_getDisplaySize
   (JNIEnv *, jclass);
+
+/*
+ * Class:     com_android_wm_XWindow
+ * Method:    nativeDesktop
+ * Signature: (JZ)V
+ */
+JNIEXPORT void JNICALL Java_com_android_wm_XWindow_nativeDesktop
+  (JNIEnv *, jclass, jlong, jboolean);
+
+/*
+ * Class:     com_android_wm_XWindow
+ * Method:    nativeFullscreen
+ * Signature: (JZ)V
+ */
+JNIEXPORT void JNICALL Java_com_android_wm_XWindow_nativeFullscreen
+  (JNIEnv *, jclass, jlong, jboolean);
 
 /*
  * Class:     com_android_wm_XWindow

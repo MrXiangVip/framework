@@ -58,3 +58,20 @@ Run gesture regression checks with:
 ```bash
 bash packages/apps/launcher/tests/run-tests.sh
 ```
+
+Launcher uses an undecorated EWMH desktop window covering the entire logical X11
+screen, including the panel area. Ordinary application windows remain above it;
+it does not request application fullscreen or exclusive keyboard focus. Screen
+size changes resize the desktop automatically. This relies on the host window
+manager honoring `_NET_WM_WINDOW_TYPE_DESKTOP`. Under WSLg it belongs to the
+Linux X11 display; it does not replace the Windows desktop or Explorer. Multiple
+monitors currently share one logical X11 desktop rather than separate Launchers.
+
+Desktop window sizing, native X11 properties, stacking and screenshot checks:
+
+```bash
+bash packages/apps/launcher/tests/run-desktop-tests.sh
+```
+
+The native check uses Xvfb without a window manager; host WM integration still
+needs validation on the target Linux desktop. Screenshot: `out/desktop-tests/desktop.png`.

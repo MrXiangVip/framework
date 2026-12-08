@@ -20,8 +20,10 @@ public final class XWindow implements AutoCloseable {
     }
     private long handle;// 窗口指针
     private final ScheduledExecutorService events;
-    private static native long nativeOpen(int width, int height, byte[] title);
+    private static native long nativeOpen(int width, int height, byte[] title, boolean desktop);
     public static native int[] getDisplaySize();
+    private static native void nativeDesktop(long handle, boolean enabled);
+    public synchronized void setDesktop(boolean enabled) { if (handle != 0) nativeDesktop(handle, enabled); }
     private static native void nativeFullscreen(long handle, boolean enabled);
     public synchronized void setFullscreen(boolean enabled) { if (handle != 0) nativeFullscreen(handle, enabled); }
     private static native void nativeResize(long handle, int width, int height);
@@ -31,9 +33,10 @@ public final class XWindow implements AutoCloseable {
 
     private Listener  mListener=null;
     public XWindow(int width, int height) { this(width, height, "Framework"); }
-    public XWindow(int width, int height, String title) {
+    public XWindow(int width, int height, String title) { this(width, height, title, false); }
+    public XWindow(int width, int height, String title, boolean desktop) {
         String windowTitle = title == null || title.trim().isEmpty() ? "Framework" : title;
-        handle = nativeOpen(width, height, windowTitle.getBytes(StandardCharsets.UTF_8));
+        handle = nativeOpen(width, height, windowTitle.getBytes(StandardCharsets.UTF_8), desktop);
         if (handle == 0) throw new IllegalStateException("Cannot create X11 window; check DISPLAY");
         Handler ui = new Handler() {
             @Override public void handleMessage(Message message) {

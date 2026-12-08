@@ -13,6 +13,8 @@ public interface WindowManager extends ViewManager {
         public int y;
         public int gravity;
         public boolean fullscreen;
+        /** Desktop background window, below application windows. */
+        public boolean desktop;
         private String title = "";
         public void setTitle(CharSequence value) { title = value == null ? "" : value.toString(); }
         public String getTitle() { return title; }

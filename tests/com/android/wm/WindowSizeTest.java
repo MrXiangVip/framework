@@ -27,6 +27,11 @@ public final class WindowSizeTest {
             size(-3, 200, 1, 200);
             throw new AssertionError("Invalid dimension accepted");
         } catch (IllegalArgumentException expected) { }
+        WindowManager.LayoutParams desktop = new WindowManager.LayoutParams(640, 800);
+        desktop.desktop = true;
+        int[] desktopSize = new ViewRootImpl(null, 0).computeWindowSize(content, desktop, 1920, 1080);
+        if (desktopSize[0] != 1920 || desktopSize[1] != 1080)
+            throw new AssertionError("Desktop must fill display regardless of requested size");
         View empty = new View(null);
         int[] actual = new ViewRootImpl(null, 0).computeWindowSize(empty,
                 new WindowManager.LayoutParams(-2, -2), 800, 600);

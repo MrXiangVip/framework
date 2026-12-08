@@ -31,6 +31,13 @@ public class WindowAttributesTest {
         if (updates[0] != 2 || window.getAttributes().width != 420
                 || !window.getAttributes().getTitle().equals("Launcher"))
             throw new AssertionError("Attribute storage/callback failed");
+        window.setDesktop(true);
+        if (!window.getAttributes().desktop || updates[0] != 3)
+            throw new AssertionError("Desktop callback lost");
+        attrs.width = 420;
+        attrs.desktop = false;
+        window.setAttributes(attrs);
+        if (window.getAttributes().desktop) throw new AssertionError("Desktop attribute not copied");
         try {
             window.setLayout(-3, 300);
             throw new AssertionError("Invalid size accepted");

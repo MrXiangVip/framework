@@ -21,7 +21,7 @@ public class Launcher extends Activity {
 
     @Override protected void onCreate() {
         super.onCreate();
-        getWindow().setLayout(640, 800);
+        getWindow().setDesktop(true);
         ui = new Handler(message -> { if (!destroyed) ((Runnable) message.obj).run(); return true; });
         surface = new LauncherSurface(this, new LauncherSurface.Actions() {
             public void disabled() { refresh(true, null, null); }
