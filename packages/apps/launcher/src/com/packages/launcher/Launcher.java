@@ -30,9 +30,8 @@ public class Launcher extends Activity {
         getWindow().setDesktop(true);
         ui = new Handler(message -> { if (!destroyed) ((Runnable) message.obj).run(); return true; });
         surface = new LauncherSurface(this, new LauncherSurface.Actions() {
-            public void disabled() { refresh(true, null, null); }
             public void change(LauncherActivityInfo app, String action) { changeApp(app, action); }
-        }, () -> refresh(false, null, null));
+        });
         layoutStore = DesktopLayoutStore.userStore();
         surface.setDropListener((id, fromDock, intoDock, index) -> {
             if (layout == null || surface.busy || destroyed) return;
@@ -43,24 +42,24 @@ public class Launcher extends Activity {
             } catch (IllegalStateException error) { toast(error.getMessage()); }
         });
         setContentView(surface);
-        refresh(false, null, null);
+        refresh(null, null);
         tickClock();
+        scheduleAppSync();
     }
 
     private void changeApp(LauncherActivityInfo app, String action) {
         if (app.protectedApp) { toast("受保护的系统组件，不能修改"); return; }
-        refresh(action.equals("enable"), () -> {
+        refresh(() -> {
             if (action.equals("delete")) ActivityManagerClient.removeApplication(app.packageName);
-            else if (action.equals("disable")) ActivityManagerClient.disableApplication(app.packageName);
-            else ActivityManagerClient.enableApplication(app.packageName);
-        }, action.equals("delete") ? "已删除应用，应用数据保留" : action.equals("disable") ? "已停用，可在“已停用应用”中恢复" : "已重新启用");
+            else ActivityManagerClient.disableApplication(app.packageName);
+        }, action.equals("delete") ? "已删除应用，应用数据保留" : "已停用，可在“设置 → 已停用应用”中恢复");
     }
 
-    private void refresh(boolean disabledPage, Runnable operation, String success) {
+    private void refresh(Runnable operation, String success) {
         if (surface.busy || destroyed) return;
         surface.cancelDrag(); surface.busy = true; surface.invalidate();
         io.execute(() -> {
-            List<LauncherActivityInfo> apps = null, disabled = null;
+            List<LauncherActivityInfo> apps = null;
             String error = null;
             boolean changed = false;
             DesktopLayout restored = null;
@@ -73,12 +72,11 @@ public class Launcher extends Activity {
             try {
                 if (operation != null) { operation.run(); changed = true; }
                 apps = ActivityManagerClient.getLauncherActivities();
-                if (disabledPage) disabled = ActivityManagerClient.getDisabledApplications();
             } catch (Exception e) {
-                error = (changed ? "操作已完成，但列表刷新失败：" : "操作未确认成功，请刷新检查：") + e.getMessage();
+                error = (changed ? "操作已完成，但列表刷新失败：" : "操作未确认成功，请稍后检查应用列表：") + e.getMessage();
                 Log.w(error);
             }
-            final List<LauncherActivityInfo> entries = apps, hidden = disabled;
+            final List<LauncherActivityInfo> entries = apps;
             final String failure = error, warning = layoutWarning;
             final DesktopLayout initialLayout = restored;
             ui.sendMessage(ui.obtainMessage(1, (Runnable) () -> {
@@ -92,7 +90,7 @@ public class Launcher extends Activity {
                 if (warning != null) toast(warning);
                 if (failure != null) { surface.closeMenu(); toast(failure); }
                 else {
-                    if (disabledPage) surface.showDisabled(hidden); else surface.closeMenu();
+                    surface.closeMenu();
                     if (success != null) toast(success);
                 }
                 surface.requestLayout(); surface.invalidate();
@@ -154,6 +152,35 @@ public class Launcher extends Activity {
         return icon;
     }
 
+    // Desktop windows stay resumed behind other windows, so resume callbacks alone
+    // cannot observe applications restored by Settings in another process.
+    private void scheduleAppSync() {
+        if (!destroyed) ui.sendMessageDelayed(ui.obtainMessage(3, (Runnable) this::syncApps), 3000);
+    }
+    private void syncApps() {
+        if (destroyed) return;
+        if (surface.busy || surface.interacting()) { scheduleAppSync(); return; }
+        io.execute(() -> {
+            List<LauncherActivityInfo> found = null;
+            try { found = ActivityManagerClient.getLauncherActivities(); }
+            catch (RuntimeException error) { Log.w("Desktop app sync failed: " + error.getMessage()); }
+            final List<LauncherActivityInfo> entries = found;
+            ui.sendMessage(ui.obtainMessage(3, (Runnable) () -> {
+                if (layout != null && entries != null && !surface.busy && !surface.interacting()
+                        && !appSignature(entries).equals(appSignature(appEntries))) {
+                    buildDesktop(entries);
+                    if (layoutWritable) saveLayout();
+                }
+                scheduleAppSync();
+            }));
+        });
+    }
+    private static List<String> appSignature(List<LauncherActivityInfo> apps) {
+        List<String> result = new ArrayList<>();
+        for (LauncherActivityInfo app : apps) result.add(app.activityName + "\n" + app.label + "\n" + app.apkPath + "\n" + app.iconPath);
+        Collections.sort(result); return result;
+    }
+
     private void tickClock() {
         if (destroyed) return;
         surface.invalidate();
@@ -168,7 +195,7 @@ public class Launcher extends Activity {
         if (surface != null) surface.cancelDrag();
         io.shutdownNow();
         layoutIO.shutdown(); // Drain already queued immutable snapshots on normal destruction.
-        if (ui != null) { ui.removeMessages(1); ui.removeMessages(2); }
+        if (ui != null) { ui.removeMessages(1); ui.removeMessages(2); ui.removeMessages(3); }
         super.onDestroy();
     }
 }

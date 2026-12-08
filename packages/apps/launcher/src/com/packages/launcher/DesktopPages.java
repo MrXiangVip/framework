@@ -16,6 +16,8 @@ final class DesktopPages extends ViewGroup {
     final TextView indicator;
     private final List<GridLayout> pages;
     private final int applicationCount;
+    private int paginationCenter = -1;
+    void setPaginationCenter(int x) { paginationCenter = x; }
     private int page, downX, downY, lastX, offset;
     private boolean tracking, dragging, vertical, settling;
     private long lastSample, animationStart;
@@ -35,7 +37,12 @@ final class DesktopPages extends ViewGroup {
         for (GridLayout grid : pages) addView(grid, new LayoutParams(-1, -1));
         previous = new PageButton(context); previous.setId("previous_page"); previous.setText("<");
         next = new PageButton(context); next.setId("next_page"); next.setText(">");
-        indicator = new TextView(context); indicator.setId("page_indicator"); indicator.setTextColor(DesktopTheme.INK);
+        indicator = new TextView(context) {
+            @Override protected void onDraw(Canvas canvas) {
+                int textWidth = (int) Math.ceil(com.android.graphics.FontManager.measureText(getText(), getTextSize()));
+                canvas.drawText(getText(), (getWidth() - textWidth) / 2, 26, getTextSize(), DesktopTheme.INK);
+            }
+        }; indicator.setId("page_indicator"); indicator.setTextColor(DesktopTheme.INK);
         if (pages.size() > 1) {
             addView(previous, new LayoutParams(72, 44));
             addView(indicator, new LayoutParams(120, 44));
@@ -202,7 +209,7 @@ final class DesktopPages extends ViewGroup {
         if (pages.size() > 1) {
             int y = contentHeight() + 2;
             previous.layout(12, y, 12 + previous.getMeasuredWidth(), y + 36);
-            int x = (getWidth() - indicator.getMeasuredWidth()) / 2;
+            int x = (paginationCenter < 0 ? getWidth() / 2 : paginationCenter) - indicator.getMeasuredWidth() / 2;
             indicator.layout(x, y, x + indicator.getMeasuredWidth(), y + 36);
             next.layout(getWidth() - 12 - next.getMeasuredWidth(), y, getWidth() - 12, y + 36);
         }

@@ -44,8 +44,9 @@ Launcher opens as a screen-sized desktop background. The first version provides:
   right-click management behavior. Custom pinning and icon order are persisted (see Desktop editing below).
   Running-task indicators are not implemented.
 - Left/right arrow keys, paging buttons and horizontal mouse drags on blank areas to switch pages.
-  Escape dismisses the application menu. The top-right controls refresh the app list
-  and open disabled-application recovery.
+  Escape dismisses the application menu. The app list updates automatically in the
+  background (every three seconds, deferred during drag/menu interaction).
+  Disabled applications can be restored in Settings → 已停用应用.
 
 Rebuild the framework (including JNI) and start the system with `bash build.sh`.
 The Dock uses installed application entries; it never creates placeholder launch
@@ -66,6 +67,9 @@ A click launches the app; moving at least 8 pixels starts a drag instead.
   to reorder them. The Dock capacity follows screen width (88 pixels per icon, with outer/inner margins);
   a Dock that fills the available width rejects new shortcuts with a message.
   Resizing to a narrower screen preserves existing shortcuts and compresses their spacing.
+  The Dock fits its actual icons without reserved slots and is centered on screen.
+  Drop on an existing icon to insert there, or on the right padding to append.
+  Page numbers share the same screen centerline.
 - Drag a Dock shortcut back into the application grid to unpin it and position
   the app there. All applications remain available in the grid whether pinned
   or not. An empty Dock remains a visible drop zone.
@@ -113,8 +117,8 @@ Choosing 删除 or 停用 opens a centered confirmation dialog. User installatio
 deleted after confirmation; ordinary system applications can be disabled.
 HOME, privileged and core packages are protected by the service. Installation
 files and application data are retained when disabling; deletion retains app data.
-Use the top-right **已停用应用** button to re-enable applications, or **刷新** to
-reload the registered desktop entries. Ordinary builds under `out/system/app`
+Use **Settings → 已停用应用 → 重新启用** to restore an application.
+The desktop reloads registered entries automatically in the background. Ordinary builds under `out/system/app`
 are system applications and therefore offer disable, not delete.
 
 See [package management](../../../doc/PACKAGE_REMOVAL.md) for persistence,

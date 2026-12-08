@@ -2,6 +2,7 @@ package com.packages.settings;
 
 import com.android.am.ActivityManagerClient;
 import com.android.content.Context;
+import com.android.pm.LauncherActivityInfo;
 import com.android.graphics.Canvas;
 import com.android.os.Handler;
 import com.android.util.AttributeSet;
@@ -16,7 +17,7 @@ import java.util.concurrent.*;
 
 /** Settings preferences, actual packaged applications, and read-only host information. */
 public class SettingsView extends ViewGroup {
-    private boolean updatingInputs;
+    private boolean updatingInputs, closed;
     private final Path file;
     private final SettingsStore store;
     private SettingsStore.Values values = SettingsStore.Values.defaults();
@@ -24,11 +25,12 @@ public class SettingsView extends ViewGroup {
     private int textSize = 16, page, selected = -1, capacity = 5, inset = 24, step = 80;
     private boolean clock24 = true, busy, dirty, confirming;
     private List<SettingsInfo.App> apps = new ArrayList<>();
+    private List<LauncherActivityInfo> disabledApps = new ArrayList<>();
     private List<String[]> device = new ArrayList<>();
     private final Map<String, Control> controls = new LinkedHashMap<>();
     private final Row[] rows = new Row[8];
     private final EditText input;
-    private final Handler ui = new Handler(message -> { ((Runnable) message.obj).run(); return true; });
+    private final Handler ui = new Handler(message -> { if (!closed) ((Runnable) message.obj).run(); return true; });
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> { Thread worker = new Thread(r, "settings-io"); worker.setDaemon(true); return worker; });
 
 
@@ -37,6 +39,8 @@ public class SettingsView extends ViewGroup {
         file = Paths.get(System.getProperty("framework.settings.file", Paths.get(System.getProperty("user.home"), ".framework", "settings.properties").toString())).toAbsolutePath().normalize();
         store = new SettingsStore(file);
         control("general", "Preferences", () -> section("general")); control("apps", "Apps", () -> section("apps")); control("device", "Device", () -> section("device"));
+        control("disabled_apps", "已停用应用", () -> section("disabled_apps"));
+        control("enable", "重新启用", this::enable);
         control("theme", "", () -> { theme = theme.equals("light") ? "dark" : "light"; changed(); });
         control("font", "", () -> { textSize = textSize == 18 ? 14 : textSize + 2; changed(); });
         control("clock", "", () -> { clock24 = !clock24; changed(); });
@@ -66,7 +70,7 @@ public class SettingsView extends ViewGroup {
     }
     private interface Work { Runnable run() throws Exception; }
     private void work(String description, Work work) {
-        if (busy) return;
+        if (busy || closed) return;
         busy = true; status = description; invalidate();
         io.execute(() -> {
             Runnable action;
@@ -86,10 +90,31 @@ public class SettingsView extends ViewGroup {
     private void changed() { dirty = true; status = "Unsaved changes"; invalidate(); }
     private void section(String value) { section = value; page = 0; selected = -1; clearFocus(); confirming = false; requestLayout(); invalidate(); if (!value.equals("general")) refresh(); }
     private void refresh() {
-        if (section.equals("apps")) work("Reading applications...", () -> { List<SettingsInfo.App> found = SettingsInfo.apps(SettingsInfo.appDirectory()); return () -> { apps = found; page = 0; selected = -1; status = found.size() + " packaged applications"; }; });
+        if (section.equals("disabled_apps")) work("正在读取已停用应用…", () -> {
+            List<LauncherActivityInfo> found = ActivityManagerClient.getDisabledApplications();
+            return () -> { disabledApps = found; page = 0; selected = -1; status = found.isEmpty() ? "没有已停用的应用" : found.size() + " 个已停用应用，选择后可重新启用"; };
+        });
+        else if (section.equals("apps")) work("Reading applications...", () -> { List<SettingsInfo.App> found = SettingsInfo.apps(SettingsInfo.appDirectory()); return () -> { apps = found; page = 0; selected = -1; status = found.size() + " packaged applications"; }; });
         else if (section.equals("device")) work("Reading device information...", () -> { List<String[]> found = SettingsInfo.device(file); return () -> { device = found; page = 0; status = "Host information refreshed"; }; });
     }
-    private int count() { return section.equals("apps") ? apps.size() : device.size(); }
+    private int count() { return section.equals("disabled_apps") ? disabledApps.size() : section.equals("apps") ? apps.size() : device.size(); }
+    private void enable() {
+        if (selected < 0 || selected >= disabledApps.size()) { status = "请先选择一个已停用应用"; invalidate(); return; }
+        LauncherActivityInfo app = disabledApps.get(selected);
+        if (app.protectedApp) { status = "受保护的系统组件，不能修改"; invalidate(); return; }
+        work("正在重新启用…", () -> {
+            ActivityManagerClient.enableApplication(app.packageName);
+            List<LauncherActivityInfo> found;
+            try { found = ActivityManagerClient.getDisabledApplications(); }
+            catch (RuntimeException error) {
+                return () -> { disabledApps = new ArrayList<>(disabledApps); disabledApps.removeIf(item -> item.packageName.equals(app.packageName)); selected = -1; page = 0; status = "已重新启用，但列表刷新失败，请重试刷新"; };
+            }
+            final List<LauncherActivityInfo> entries = found;
+            return () -> { disabledApps = entries; selected = -1; page = 0; status = "已重新启用：" + app.label; };
+        });
+    }
+    public void close() { closed = true; ui.removeMessages(0); io.shutdownNow(); }
+
     private void open() {
         if (selected < 0 || selected >= apps.size()) { status = "Select an application first"; invalidate(); return; }
         SettingsInfo.App app = apps.get(selected);
@@ -110,7 +135,7 @@ public class SettingsView extends ViewGroup {
     public int getDeviceCount() { return device.size(); }
     public boolean isDirty() { return dirty; }
     public boolean isConfirming() { return confirming; }
-    public String getRowName(int row) { int index = page * capacity + row; return index >= count() ? "" : section.equals("apps") ? apps.get(index).name : device.get(index)[0]; }
+    public String getRowName(int row) { int index = page * capacity + row; return index >= count() ? "" : section.equals("disabled_apps") ? disabledApps.get(index).label : section.equals("apps") ? apps.get(index).name : device.get(index)[0]; }
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         if (busy && event.getAction() != MotionEvent.ACTION_CANCEL) return true;
         return super.dispatchTouchEvent(event);
@@ -149,8 +174,9 @@ public class SettingsView extends ViewGroup {
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         for (int i = 0; i < getChildCount(); i++) place(getChildAt(i), 0, 0, 0, 0);
         int width = getWidth() - inset * 2, third = (width - 16) / 3, bottom = getHeight() - 98;
-        String[] tabs = {"general", "apps", "device"};
-        for (int i = 0; i < 3; i++) place(tabs[i], inset + i * (third + 8), 96, third, 40);
+        String[] tabs = {"general", "apps", "disabled_apps", "device"};
+        int tabWidth = (width - 24) / 4;
+        for (int i = 0; i < tabs.length; i++) place(tabs[i], inset + i * (tabWidth + 8), 96, tabWidth, 40);
         if (confirming) {
             place("confirm", inset, 310, width, 42); place("cancel", inset, 364, width, 42); return;
         }
@@ -164,6 +190,7 @@ public class SettingsView extends ViewGroup {
             for (int i = 0; i < capacity; i++) place(rows[i], inset, 160 + i * 82, width, 74);
             place("previous", inset, bottom, third, 36); place("next", getWidth() - inset - third, bottom, third, 36);
             place("refresh", inset, bottom + 46, third, 32);
+            if (section.equals("disabled_apps")) place("enable", getWidth() - inset - third, bottom + 46, third, 32);
             if (section.equals("apps")) place("open", getWidth() - inset - third, bottom + 46, third, 32);
         }
     }
@@ -196,10 +223,10 @@ public class SettingsView extends ViewGroup {
             canvas.drawText(fit(status, getWidth() - inset * 2, 12), inset, getHeight() - 38, 12, accent());
             canvas.drawText(dirty ? "Changes apply here; Save to keep them." : "Preferences apply to the Settings app.", inset, getHeight() - 17, Math.min(12, getWidth() / 28), muted());
         } else {
-            if (count() == 0) canvas.drawText(busy ? "Loading..." : "No items to display", inset, 200, textSize, muted());
+            if (count() == 0) canvas.drawText(busy ? "Loading..." : section.equals("disabled_apps") ? "没有已停用的应用" : "No items to display", inset, 200, textSize, muted());
             canvas.drawText((page + 1) + " / " + Math.max(1, (count() + capacity - 1) / capacity), getWidth() / 2 - 18, getHeight() - 74, 14, muted());
             int available = getWidth() - inset * 2;
-            if (section.equals("apps")) available -= (available - 16) / 3 + 10;
+            if (section.equals("apps") || section.equals("disabled_apps")) available -= (available - 16) / 3 + 10;
             canvas.drawText(fit(status, Math.max(0, available), 11), inset + (getWidth() - inset * 2 - 16) / 3 + 10, getHeight() - 32, 11, accent());
         }
     }
@@ -211,13 +238,14 @@ public class SettingsView extends ViewGroup {
     }
     private final class Row extends View {
         private final int row;
-        Row(Context context, int row) { super(context); this.row = row; setOnClickListener(v -> { if (!busy && section.equals("apps") && page * capacity + row < apps.size()) { selected = page * capacity + row; status = "Selected: " + apps.get(selected).packageName; invalidate(); } }); }
+        Row(Context context, int row) { super(context); this.row = row; setOnClickListener(v -> { if (!busy && (section.equals("apps") || section.equals("disabled_apps")) && page * capacity + row < count()) { selected = page * capacity + row; status = section.equals("disabled_apps") ? "已选择：" + disabledApps.get(selected).label : "Selected: " + apps.get(selected).packageName; invalidate(); } }); }
         @Override protected void onDraw(Canvas canvas) {
             int index = page * capacity + row; if (index >= count()) return;
             canvas.fillRect(0, 0, getWidth(), getHeight(), card());
-            if (section.equals("apps") && selected == index) canvas.strokeRect(0, 0, getWidth(), getHeight(), accent());
+            if ((section.equals("apps") || section.equals("disabled_apps")) && selected == index) canvas.strokeRect(0, 0, getWidth(), getHeight(), accent());
             String title, detail, sub;
             if (section.equals("apps")) { SettingsInfo.App app = apps.get(index); title = app.name; detail = app.packageName; sub = "Version " + (app.version == null ? "unknown" : app.version) + " / " + SettingsInfo.format(app.bytes); }
+            else if (section.equals("disabled_apps")) { LauncherActivityInfo app = disabledApps.get(index); title = app.label; detail = app.packageName; sub = "已停用 · 选择后点击重新启用"; }
             else { String[] info = device.get(index); title = info[0]; detail = info[1]; sub = info[2]; }
             canvas.drawText(fit(title, getWidth() - 24, textSize), 12, 23, textSize, ink());
             canvas.drawText(fit(detail, getWidth() - 24, 13), 12, 44, 13, accent());

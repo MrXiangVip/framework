@@ -8,13 +8,12 @@ import java.io.File;
 import javax.imageio.ImageIO;
 
 public final class DesktopLayoutTest {
-    static int launches, reloads, recoveries;
+    static int launches;
     static DesktopPages pages;
     static LauncherSurface createSurface() {
         LauncherSurface surface = new LauncherSurface(null, new LauncherSurface.Actions() {
-            public void disabled() { recoveries++; }
             public void change(LauncherActivityInfo app, String action) {}
-        }, () -> reloads++);
+        });
         List<GridLayout> grids = new ArrayList<>();
         List<AppIconView> dock = new ArrayList<>();
         String[] packages = {"browser", "filebrowser", "video", "calendar", "clock", "camera", "gallery", "settings", "contact", "ebook", "messager", "mqchat"};
@@ -61,6 +60,11 @@ public final class DesktopLayoutTest {
             check(pages.getBottom() <= dock.getTop(), "Pages overlap Dock");
             check(dock.getLeft() >= 0 && dock.getRight() <= size[0], "Dock outside display");
             check(pages.getLeft() >= 0 && pages.getRight() <= size[0], "Pages outside display");
+            check(Math.abs(dock.getLeft() * 2 + dock.getWidth() - size[0]) <= 1, "Dock centered on screen");
+            check(Math.abs(pages.getLeft() * 2 + pages.indicator.getLeft() * 2 + pages.indicator.getWidth() - size[0]) <= 1, "Page indicator centered on screen");
+            check(dock.getWidth() == Math.min(size[0] - 32, dock.getChildCount() * 88 + 24), "Dock has no reserved slots");
+            int first = dock.getChildAt(0).getLeft(), last = dock.getChildAt(dock.getChildCount() - 1).getRight();
+            check(Math.abs(first - (dock.getWidth() - last)) <= 1, "Dock icons centered within bar");
             int before = launches;
             click(surface, dock.getChildAt(0), 1);
             check(launches == before + 1, "Dock launches once at " + Arrays.toString(size));
@@ -71,9 +75,7 @@ public final class DesktopLayoutTest {
             check(surface.findViewById("application_menu") == null, "Escape closes menu");
             ImageIO.write(ViewRootImpl.renderToImage(surface, size[0], size[1]), "png", new File("out/launcher-tests/desktop-" + size[0] + "x" + size[1] + ".png"));
         }
-        click(surface, surface.findViewById("refresh_apps"), 1);
-        click(surface, surface.findViewById("disabled_apps"), 1);
-        check(reloads == 1 && recoveries == 1, "Header actions remain reachable");
+        check(surface.findViewById("refresh_apps") == null && surface.findViewById("disabled_apps") == null, "No desktop management buttons");
         surface.dispatchKeyEvent(new KeyEvent(KeyEvent.DOWN, KeyEvent.RIGHT, 0));
         pages.advanceAnimation(System.nanoTime() + 1000000000L);
         check(pages.currentPage() == 1, "Keyboard moves to next page");
@@ -82,6 +84,6 @@ public final class DesktopLayoutTest {
         check(pages.currentPage() == 0, "Keyboard returns to previous page");
         surface.setDock(Collections.emptyList()); layout(surface, 640, 800);
         check(((ViewGroup) surface.findViewById("desktop_dock")).getChildCount() == 0, "Refreshing removes stale Dock entries");
-        System.out.println("PASS: responsive desktop, Dock launch/context menu, management controls, keyboard paging and refresh");
+        System.out.println("PASS: responsive desktop, Dock launch/context menu, no desktop header buttons, keyboard paging and entry updates");
     }
 }

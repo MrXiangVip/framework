@@ -29,9 +29,8 @@ public final class DesktopEditingTest {
             }
             layout.reconcile(apps);
             surface = new LauncherSurface(null, new LauncherSurface.Actions() {
-                public void disabled() {}
                 public void change(LauncherActivityInfo app, String action) {}
-            }, () -> {});
+            });
             surface.setDropListener((id, fromDock, intoDock, index) -> {
                 try {
                     if (layout.drop(id, fromDock, intoDock, index, surface.dockCapacity())) { build(); store.save(layout.snapshot()); saves++; }
@@ -64,7 +63,8 @@ public final class DesktopEditingTest {
         }
         int[] dock(int slot) {
             ViewGroup dock = surface.dockView(); int cell = (dock.getWidth() - 24) / surface.dockSlots();
-            return new int[]{dock.getLeft() + 12 + slot * cell + cell / 2, dock.getTop() + dock.getHeight() / 2};
+            return new int[]{slot >= dock.getChildCount() && dock.getChildCount() > 0 ? dock.getRight() - 3
+                    : dock.getLeft() + (dock.getWidth() - surface.dockSlots() * cell) / 2 + slot * cell + cell / 2, dock.getTop() + dock.getHeight() / 2};
         }
         void event(int action, int[] point) { surface.dispatchTouchEvent(new MotionEvent(action, point[0], point[1])); }
         void drag(int[] from, int[] to) { event(MotionEvent.ACTION_DOWN, from); event(MotionEvent.ACTION_MOVE, to); event(MotionEvent.ACTION_UP, to); measure(1280,800); }
@@ -138,7 +138,7 @@ public final class DesktopEditingTest {
                 check(h.layout.order().get(1).equals(moved), "Narrow/short screen drag uses local coordinates");
             }
             while (!h.layout.dock().isEmpty()) h.drag(h.dock(0), h.slot(0));
-            check(h.surface.dockView().getWidth() > 400 && h.layout.dock().isEmpty(), "Empty Dock retains a usable edit drop zone");
+            check(h.surface.dockView().getWidth() == 112 && h.layout.dock().isEmpty(), "Empty Dock has a compact drag target");
             h.image("desktop-edit-empty-dock");
             String newPin = h.layout.order().get(h.pages.currentPage() * 9);
             h.drag(h.slot(0), h.dock(0));

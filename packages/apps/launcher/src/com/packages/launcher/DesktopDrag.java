@@ -70,8 +70,14 @@ final class DesktopDrag {
         return true;
     }
     private int targetIndex(boolean dockTarget) {
-        if (dockTarget) return Math.max(0, Math.min(surface.dockSlots() - 1,
-                (x - surface.dockView().getLeft() - 12) * surface.dockSlots() / Math.max(1, surface.dockView().getWidth() - 24)));
+        if (dockTarget) {
+            ViewGroup dock = surface.dockView();
+            if (dock.getChildCount() == 0) return 0;
+            int cell = Math.max(1, dock.getChildAt(0).getWidth());
+            int start = dock.getChildAt(0).getLeft();
+            // The right padding appends a shortcut without a persistent empty slot.
+            return Math.max(0, Math.min(dock.getChildCount(), (x - dock.getLeft() - start) / cell));
+        }
         DesktopPages pages = surface.desktopPages();
         return pages == null ? -1 : pages.dropIndex(x - pages.getLeft(), y - pages.getTop());
     }
@@ -100,7 +106,8 @@ final class DesktopDrag {
             if (dockTarget) {
                 ViewGroup dock = surface.dockView();
                 width = Math.max(1, (dock.getWidth() - 24) / surface.dockSlots()); height = dock.getHeight() - 8;
-                left = dock.getLeft() + 12 + index * width; top = dock.getTop() + 4;
+                left = dock.getLeft() + (dock.getWidth() - surface.dockSlots() * width) / 2
+                        + Math.min(index, surface.dockSlots() - 1) * width; top = dock.getTop() + 4;
             } else {
                 DesktopPages pages = surface.desktopPages(); int[] bounds = pages.dropBounds(index);
                 left = pages.getLeft() + bounds[0]; top = pages.getTop() + bounds[1];

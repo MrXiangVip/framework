@@ -24,9 +24,8 @@ public final class LauncherManagementTest {
     }
     static void setup() {
         surface = new LauncherSurface(null, new LauncherSurface.Actions() {
-            public void disabled() { surface.showDisabled(Collections.singletonList(system)); }
             public void change(LauncherActivityInfo app, String action) { actions.add(action + ":" + app.packageName); surface.closeMenu(); }
-        }, () -> {});
+        });
         GridLayout grid = new GridLayout(null);
         icon = new AppIconView(null, user); icon.setOnClickListener(v -> clicks++); icon.onContextMenu(() -> surface.showApp(user, icon));
         grid.addView(icon, new ViewGroup.LayoutParams(156, 180));
@@ -70,16 +69,8 @@ public final class LauncherManagementTest {
         surface.showApp(protectedApp); layout();
         check(find("app_action").getWidth() == 0, "Protected component has no destructive action"); image("protected-app");
         surface.dispatchKeyEvent(new KeyEvent(KeyEvent.DOWN, KeyEvent.ESCAPE, 0)); check(find("application_menu") == null, "Escape closes menu");
-        click(find("disabled_apps"), 1); image("disabled-apps");
-        click(find("disabled_row_0"), 1); check(actions.get(2).equals("enable:test.system"), "Recovery entry re-enables application");
-        List<LauncherActivityInfo> many = Arrays.asList(system, system, system, system, system, system);
-        surface.showDisabled(many);
-        surface.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY));
-        surface.layout(0, 0, 400, 400);
-        check(find("app_cancel").getBottom() <= 400 && find("disabled_next").getBottom() <= 400, "Compact window keeps recovery navigation accessible");
-        surface.closeMenu(); layout();
         surface.busy = true; click(icon, 3); check(find("application_menu") == null, "Busy management blocks new input"); surface.busy = false;
-        System.out.println("PASS: right-click menu, confirmation/cancel, delete versus disable, protected components, enable recovery and modal busy input");
+        System.out.println("PASS: right-click menu, confirmation/cancel, delete versus disable, protected components and modal busy input");
     }
     static ViewRootImpl window;
     static int stage;
@@ -96,10 +87,8 @@ public final class LauncherManagementTest {
         if (stage == 0) { nativeClick(icon, 3); stage++; }
         else if (stage == 1 && find("application_menu") != null) { image("native-right-menu"); nativeClick(find("app_action"), 1); stage++; }
         else if (stage == 2 && ((Button) find("app_action")).getText().startsWith("确认")) { image("native-confirmation"); nativeClick(find("app_action"), 1); stage++; }
-        else if (stage == 3 && actions.contains("delete:test.user")) { nativeClick(find("disabled_apps"), 1); stage++; }
-        else if (stage == 4 && find("disabled_row_0") != null) { nativeClick(find("disabled_row_0"), 1); stage++; }
-        else if (stage == 5 && actions.contains("enable:test.system")) {
-            System.out.println("PASS: native X11 right click, confirmation and disabled-application restore routing"); window.close(); System.exit(0);
+        else if (stage == 3 && actions.contains("delete:test.user")) {
+            System.out.println("PASS: native X11 right click, confirmation"); window.close(); System.exit(0);
         }
     }
     public static void main(String[] args) throws Exception {
