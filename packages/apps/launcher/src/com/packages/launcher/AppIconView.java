@@ -102,6 +102,8 @@ final class AppIconView extends View {
 
     private void drawCentered(Canvas canvas, String text, int baseline, int size) {
         int width = (int) com.android.graphics.FontManager.measureText(text, size);
+        int labelWidth = Math.min(getWidth(), width + 12);
+        canvas.fillRect((getWidth() - labelWidth) / 2, baseline - size - 2, labelWidth, size + 7, 0xb8f8faf0);
         canvas.drawText(text, (getWidth() - width) / 2, baseline, size, 0xff202124);
     }
 }

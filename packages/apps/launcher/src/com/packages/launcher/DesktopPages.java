@@ -16,6 +16,8 @@ final class DesktopPages extends ViewGroup {
     final TextView indicator;
     private final List<GridLayout> pages;
     private final int applicationCount;
+    private boolean wallpaperContrast;
+    void setWallpaperContrast(boolean value) { wallpaperContrast = value; invalidate(); }
     private int paginationCenter = -1;
     void setPaginationCenter(int x) { paginationCenter = x; }
     private int page, downX, downY, lastX, offset;
@@ -184,6 +186,11 @@ final class DesktopPages extends ViewGroup {
             if (grid.getRight() > 0 && grid.getLeft() < getWidth()) drawChild(canvas, grid, 0);
         canvas.restore();
         if (pages.size() > 1) {
+            if (wallpaperContrast) for (View control : new View[]{previous, indicator, next}) {
+                int inset = control == indicator ? 28 : 16;
+                canvas.fillRect(control.getLeft() + inset, control.getTop() + 2,
+                        Math.max(1, control.getWidth() - inset * 2), control.getHeight() - 4, 0xb8f8faf0);
+            }
             drawChild(canvas, previous, 0); drawChild(canvas, indicator, 0); drawChild(canvas, next, 0);
         }
         if (settling) invalidate();

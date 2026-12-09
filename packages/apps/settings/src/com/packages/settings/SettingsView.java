@@ -30,6 +30,7 @@ public class SettingsView extends ViewGroup {
     private final Map<String, Control> controls = new LinkedHashMap<>();
     private final Row[] rows = new Row[8];
     private final EditText input;
+    private final WallpaperView wallpaper;
     private final Handler ui = new Handler(message -> { if (!closed) ((Runnable) message.obj).run(); return true; });
     private final ExecutorService io = Executors.newSingleThreadExecutor(r -> { Thread worker = new Thread(r, "settings-io"); worker.setDaemon(true); return worker; });
 
@@ -40,6 +41,7 @@ public class SettingsView extends ViewGroup {
         store = new SettingsStore(file);
         control("general", "Preferences", () -> section("general")); control("apps", "Apps", () -> section("apps")); control("device", "Device", () -> section("device"));
         control("disabled_apps", "已停用应用", () -> section("disabled_apps"));
+        control("wallpaper", "壁纸", () -> section("wallpaper"));
         control("enable", "重新启用", this::enable);
         control("theme", "", () -> { theme = theme.equals("light") ? "dark" : "light"; changed(); });
         control("font", "", () -> { textSize = textSize == 18 ? 14 : textSize + 2; changed(); });
@@ -61,6 +63,7 @@ public class SettingsView extends ViewGroup {
         input.setOnTextChangedListener((view, text) -> { if (!updatingInputs) changed(); });
         addView(input, new LayoutParams(-2, -2));
         for (int i = 0; i < rows.length; i++) { rows[i] = new Row(context, i); rows[i].setId("row_" + i); addView(rows[i], new LayoutParams(-2, -2)); }
+        wallpaper = new WallpaperView(context); addView(wallpaper, new LayoutParams(-1, -1));
         apply(values); load();
     }
     private void control(String id, String label, Runnable action) {
@@ -113,7 +116,7 @@ public class SettingsView extends ViewGroup {
             return () -> { disabledApps = entries; selected = -1; page = 0; status = "已重新启用：" + app.label; };
         });
     }
-    public void close() { closed = true; ui.removeMessages(0); io.shutdownNow(); }
+    public void close() { wallpaper.close(); closed = true; ui.removeMessages(0); io.shutdownNow(); }
 
     private void open() {
         if (selected < 0 || selected >= apps.size()) { status = "Select an application first"; invalidate(); return; }
@@ -142,6 +145,7 @@ public class SettingsView extends ViewGroup {
     }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (busy) return true;
+        if (section.equals("wallpaper")) return wallpaper.dispatchKeyEvent(event);
         if (event.getType() == KeyEvent.DOWN && event.getValue() == KeyEvent.ESCAPE) {
             if (confirming) { confirming = false; requestLayout(); } else { clearFocus(); }
             invalidate(); return true;
@@ -167,16 +171,19 @@ public class SettingsView extends ViewGroup {
         step = Math.max(42, Math.min(88, (getMeasuredHeight() - 280) / 4));
         int oldCapacity = capacity; capacity = Math.max(1, Math.min(8, (getMeasuredHeight() - 272) / 82));
         if (oldCapacity != capacity) { page = Math.min(page, Math.max(0, (count() - 1) / capacity)); selected = -1; }
-        for (int i = 0; i < getChildCount(); i++) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(42, MeasureSpec.EXACTLY));
+        for (int i = 0; i < getChildCount(); i++) if (getChildAt(i) != wallpaper) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(42, MeasureSpec.EXACTLY));
+        wallpaper.measure(MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(Math.max(1, getMeasuredHeight() - 144), MeasureSpec.EXACTLY));
     }
     private void place(View view, int x, int y, int width, int height) { view.layout(x, y, x + Math.max(0, width), y + Math.max(0, height)); }
     private void place(String id, int x, int y, int width, int height) { place(controls.get(id), x, y, width, height); }
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         for (int i = 0; i < getChildCount(); i++) place(getChildAt(i), 0, 0, 0, 0);
         int width = getWidth() - inset * 2, third = (width - 16) / 3, bottom = getHeight() - 98;
-        String[] tabs = {"general", "apps", "disabled_apps", "device"};
-        int tabWidth = (width - 24) / 4;
+        String[] tabs = {"general", "apps", "disabled_apps", "wallpaper", "device"};
+        int tabWidth = (width - (tabs.length - 1) * 8) / tabs.length;
         for (int i = 0; i < tabs.length; i++) place(tabs[i], inset + i * (tabWidth + 8), 96, tabWidth, 40);
+        if (section.equals("wallpaper")) { place(wallpaper, 0, 144, getWidth(), getHeight() - 144); return; }
         if (confirming) {
             place("confirm", inset, 310, width, 42); place("cancel", inset, 364, width, 42); return;
         }
@@ -222,7 +229,7 @@ public class SettingsView extends ViewGroup {
             }
             canvas.drawText(fit(status, getWidth() - inset * 2, 12), inset, getHeight() - 38, 12, accent());
             canvas.drawText(dirty ? "Changes apply here; Save to keep them." : "Preferences apply to the Settings app.", inset, getHeight() - 17, Math.min(12, getWidth() / 28), muted());
-        } else {
+        } else if (!section.equals("wallpaper")) {
             if (count() == 0) canvas.drawText(busy ? "Loading..." : section.equals("disabled_apps") ? "没有已停用的应用" : "No items to display", inset, 200, textSize, muted());
             canvas.drawText((page + 1) + " / " + Math.max(1, (count() + capacity - 1) / capacity), getWidth() / 2 - 18, getHeight() - 74, 14, muted());
             int available = getWidth() - inset * 2;

@@ -56,6 +56,7 @@ public final class DisabledAppsTest {
     public static void main(String[] args) throws Exception {
         Looper.prepareMainLooper(); driver = args[0];
         directory = Files.createTempDirectory("settings-disabled-test-");
+        System.setProperty("framework.wallpaper.file", directory.resolve("wallpaper.properties").toString());
         System.setProperty("framework.settings.file", directory.resolve("settings.properties").toString());
         server = new ServerSocket(0, 10, InetAddress.getLoopbackAddress());
         System.setProperty("framework.ams.port", "" + server.getLocalPort());

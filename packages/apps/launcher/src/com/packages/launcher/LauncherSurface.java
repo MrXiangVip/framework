@@ -31,7 +31,12 @@ final class LauncherSurface extends ViewGroup {
     void advanceDrag(long now) { drag.advance(now); }
     private final Menu menu;
     private final Dock dock;
-    private java.awt.image.BufferedImage chrome;
+    private java.awt.image.BufferedImage chrome, wallpaper, fallback;
+    void setWallpaper(java.awt.image.BufferedImage image) {
+        wallpaper = image; fallback = null;
+        if (desktopPages() != null) desktopPages().setWallpaperContrast(true);
+        invalidate();
+    }
     private int appCount;
     private boolean wide() { return getMeasuredWidth() >= 1000 && getMeasuredHeight() >= 650; }
     private int desktopTop() { return getMeasuredHeight() < 600 ? 86 : 112; }
@@ -70,6 +75,7 @@ final class LauncherSurface extends ViewGroup {
         drag.cancel();
         if (desktop != null) removeView(desktop);
         desktop = view; addView(view, 0, new LayoutParams(-1, -1));
+        if (desktopPages() != null) desktopPages().setWallpaperContrast(wallpaper != null);
     }
 
     void showApp(LauncherActivityInfo app) { showApp(app, null); }
@@ -155,7 +161,7 @@ final class LauncherSurface extends ViewGroup {
 
     @Override protected void onDraw(Canvas canvas) {
         if (chrome == null || chrome.getWidth() != getWidth() || chrome.getHeight() != getHeight()) {
-            chrome = DesktopTheme.wallpaper(getWidth(), getHeight());
+            chrome = new java.awt.image.BufferedImage(Math.max(1, getWidth()), Math.max(1, getHeight()), java.awt.image.BufferedImage.TYPE_INT_ARGB);
             java.awt.Graphics2D g = chrome.createGraphics();
             g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
             g.setColor(new java.awt.Color(0xb8f8faf0, true));
@@ -169,7 +175,17 @@ final class LauncherSurface extends ViewGroup {
             }
             g.dispose();
         }
+        if (wallpaper != null) canvas.drawImage(wallpaper, 0, 0, getWidth(), getHeight());
+        else {
+            if (fallback == null || fallback.getWidth() != getWidth() || fallback.getHeight() != getHeight())
+                fallback = DesktopTheme.wallpaper(getWidth(), getHeight());
+            canvas.drawImage(fallback, 0, 0, getWidth(), getHeight());
+        }
         canvas.drawImage(chrome, 0, 0, getWidth(), getHeight());
+        if (wallpaper != null) {
+            canvas.fillRect(18, 16, 130, 38, 0xb8f8faf0);
+            canvas.fillRect(desktopLeft() + 2, desktopTop() - 44, drag.moving() ? 256 : 170, 36, 0xb8f8faf0);
+        }
         DesktopTheme.text(canvas, "山野桌面", 28, 45, 23, DesktopTheme.INK);
         if (drag.moving()) {
             DesktopTheme.text(canvas, "拖动图标 · 边缘停留翻页", desktopLeft() + 12, desktopTop() - 18, 16, DesktopTheme.INK);

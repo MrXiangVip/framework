@@ -12,6 +12,7 @@ import java.util.concurrent.*;
 
 public class Launcher extends Activity {
     private LauncherSurface surface;
+    private DesktopWallpaper wallpaper;
     private Handler ui;
     private boolean destroyed;
     private DesktopLayout layout;
@@ -42,6 +43,7 @@ public class Launcher extends Activity {
             } catch (IllegalStateException error) { toast(error.getMessage()); }
         });
         setContentView(surface);
+        wallpaper = new DesktopWallpaper(surface, this::toast);
         refresh(null, null);
         tickClock();
         scheduleAppSync();
@@ -192,6 +194,7 @@ public class Launcher extends Activity {
 
     @Override protected void onDestroy() {
         destroyed = true;
+        if (wallpaper != null) wallpaper.close();
         if (surface != null) surface.cancelDrag();
         io.shutdownNow();
         layoutIO.shutdown(); // Drain already queued immutable snapshots on normal destruction.
