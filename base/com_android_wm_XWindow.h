@@ -10,10 +10,10 @@ extern "C" {
 /*
  * Class:     com_android_wm_XWindow
  * Method:    nativeOpen
- * Signature: (II[BZ)J
+ * Signature: (II[BZI)J
  */
 JNIEXPORT jlong JNICALL Java_com_android_wm_XWindow_nativeOpen
-  (JNIEnv *, jclass, jint, jint, jbyteArray, jboolean);
+  (JNIEnv *, jclass, jint, jint, jbyteArray, jboolean, jint);
 
 /*
  * Class:     com_android_wm_XWindow

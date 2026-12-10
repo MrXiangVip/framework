@@ -4,6 +4,18 @@ set -euo pipefail
 # Resolve all inputs from this script, regardless of the caller's working directory.
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BASE_DIR="$REPO_ROOT/base"
+DESKTOP_MODE=auto
+DESKTOP_ARGS=()
+BUILD_ONLY=false
+for option in "$@"; do
+    case "$option" in
+        --build-only) BUILD_ONLY=true ;;
+        --native-display) DESKTOP_MODE=native ;;
+        --desktop-window) DESKTOP_MODE=nested; DESKTOP_ARGS+=(--windowed) ;;
+        --desktop-fullscreen) DESKTOP_MODE=nested ;;
+        *) echo "Unknown option: $option" >&2; exit 2 ;;
+    esac
+done
 cd "$BASE_DIR"
 echo "$BASE_DIR"
 
@@ -37,9 +49,7 @@ export LD_LIBRARY_PATH="$JVM_LIB:$LD_LIBRARY_PATH"
 # Bootstrap classpath contains framework classes only; APK paths travel in launch metadata.
 export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:+$JAVA_TOOL_OPTIONS }-Djava.awt.headless=true -Djava.class.path=\"$FRAMEWORK_CLASSES:$CP\""
 
-if [[ "${1:-}" == "--build-only" ]]; then exit 0; fi
-
-source "$BASE_DIR/input-method.sh"
+if "$BUILD_ONLY"; then exit 0; fi
 
 echo "Start app_process / SystemServer"
-exec "$BASE_DIR/app_process"
+exec bash "$BASE_DIR/desktop-session.sh" --mode "$DESKTOP_MODE" "${DESKTOP_ARGS[@]}" -- "$BASE_DIR/app_process"

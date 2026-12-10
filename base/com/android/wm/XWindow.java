@@ -20,7 +20,7 @@ public final class XWindow implements AutoCloseable {
     }
     private long handle;// 窗口指针
     private final ScheduledExecutorService events;
-    private static native long nativeOpen(int width, int height, byte[] title, boolean desktop);
+    private static native long nativeOpen(int width, int height, byte[] title, boolean desktop, int systemUi);
     public static native int[] getDisplaySize();
     private static native void nativeDesktop(long handle, boolean enabled);
     public synchronized void setDesktop(boolean enabled) { if (handle != 0) nativeDesktop(handle, enabled); }
@@ -34,9 +34,12 @@ public final class XWindow implements AutoCloseable {
     private Listener  mListener=null;
     public XWindow(int width, int height) { this(width, height, "Framework"); }
     public XWindow(int width, int height, String title) { this(width, height, title, false); }
-    public XWindow(int width, int height, String title, boolean desktop) {
+    public XWindow(int width, int height, String title, boolean desktop) { this(width, height, title, desktop, 0); }
+    public XWindow(int width, int height, String title, boolean desktop, int systemUi) {
+        if (systemUi < 0 || systemUi > 2 || (desktop && systemUi != 0))
+            throw new IllegalArgumentException("Invalid system window role");
         String windowTitle = title == null || title.trim().isEmpty() ? "Framework" : title;
-        handle = nativeOpen(width, height, windowTitle.getBytes(StandardCharsets.UTF_8), desktop);
+        handle = nativeOpen(width, height, windowTitle.getBytes(StandardCharsets.UTF_8), desktop, systemUi);
         if (handle == 0) throw new IllegalStateException("Cannot create X11 window; check DISPLAY");
         Handler ui = new Handler() {
             @Override public void handleMessage(Message message) {

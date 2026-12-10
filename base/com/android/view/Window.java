@@ -28,6 +28,7 @@ public abstract  class Window {
         mAttributes.gravity = attrs.gravity;
         mAttributes.fullscreen = attrs.fullscreen;
         mAttributes.desktop = attrs.desktop;
+        mAttributes.systemUi = attrs.systemUi;
         mAttributes.setTitle(attrs.getTitle());
         if (mCallback != null) mCallback.onWindowAttributesChanged(mAttributes);
     }

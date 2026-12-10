@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <limits.h>
 #include <locale.h>
+#include <time.h>
 #include <X11/keysym.h>
 
 typedef struct {
@@ -17,7 +18,8 @@ typedef struct {
     GC gc;
     XImage *frame_image;
     Atom delete_window, wm_state, net_wm_state, net_wm_hidden;
-    int minimized, desktop;
+    int minimized, desktop, system_ui, inset, fullscreen;
+    int64_t inset_check_ms;
     XIM input_method;
     XIC input_context;
     unsigned char *text;
@@ -72,6 +74,62 @@ static void fail(JNIEnv *env, const char *message) {
     if (type) (*env)->ThrowNew(env, type, message);
 }
 
+/* Selection ownership makes reservation disappear automatically on process death. */
+static int status_inset(Display *d) {
+    if (XGetSelectionOwner(d, XInternAtom(d, "_FRAMEWORK_STATUS_BAR", False)) == None) return 0;
+    Atom type; int format; unsigned long count, after; unsigned char *data = NULL;
+    int height = 0;
+    if (XGetWindowProperty(d, DefaultRootWindow(d), XInternAtom(d, "_FRAMEWORK_STATUS_HEIGHT", False),
+            0, 1, False, XA_CARDINAL, &type, &format, &count, &after, &data) == Success &&
+            type == XA_CARDINAL && format == 32 && count == 1 && data)
+        height = (int)((unsigned long *)data)[0];
+    if (data) XFree(data);
+    return height > 0 && height < DisplayHeight(d, DefaultScreen(d)) ? height : 0;
+}
+static void fit_workarea(XSurface *s) {
+    Display *d = s->display;
+    int top = status_inset(d), sw = DisplayWidth(d, DefaultScreen(d)), sh = DisplayHeight(d, DefaultScreen(d));
+    s->inset = top;
+    if (s->system_ui) return;
+    if (s->desktop || s->fullscreen) { XMoveResizeWindow(d, s->window, 0, top, sw, sh-top); return; }
+    Window child; int x, y;
+    XTranslateCoordinates(d, s->window, DefaultRootWindow(d), 0, 0, &x, &y, &child);
+    int w = s->width > sw ? sw : s->width;
+    int h = s->height > sh-top ? sh-top : s->height;
+    if (y < top) y = top;
+    if (y+h > sh) y = sh-h;
+    if (x < 0) x = 0;
+    if (x+w > sw) x = sw-w;
+    XMoveResizeWindow(d, s->window, x, y, w, h);
+}
+static void configure_system_ui(XSurface *s) {
+    Display *d = s->display; Window root = DefaultRootWindow(d);
+    int sw = DisplayWidth(d, DefaultScreen(d));
+    XSetWindowAttributes attrs; attrs.override_redirect = True;
+    XChangeWindowAttributes(d, s->window, CWOverrideRedirect, &attrs);
+    Atom role = XInternAtom(d, "_NET_WM_WINDOW_TYPE_DOCK", False);
+    XChangeProperty(d, s->window, XInternAtom(d, "_NET_WM_WINDOW_TYPE", False), XA_ATOM, 32,
+        PropModeReplace, (unsigned char *)&role, 1);
+    if (s->system_ui == 1) {
+        Atom owner = XInternAtom(d, "_FRAMEWORK_STATUS_BAR", False);
+        if (XGetSelectionOwner(d, owner) != None && XGetSelectionOwner(d, owner) != s->window) return;
+        XSetSelectionOwner(d, owner, s->window, CurrentTime);
+        unsigned long height = s->height;
+        XChangeProperty(d, root, XInternAtom(d, "_FRAMEWORK_STATUS_HEIGHT", False), XA_CARDINAL,
+            32, PropModeReplace, (unsigned char *)&height, 1);
+        unsigned long strut[12] = {0}; strut[2] = height; strut[8] = 0; strut[9] = sw-1;
+        XChangeProperty(d, s->window, XInternAtom(d, "_NET_WM_STRUT_PARTIAL", False), XA_CARDINAL,
+            32, PropModeReplace, (unsigned char *)strut, 12);
+        XChangeProperty(d, s->window, XInternAtom(d, "_NET_WM_STRUT", False), XA_CARDINAL,
+            32, PropModeReplace, (unsigned char *)strut, 4);
+        XMoveResizeWindow(d, s->window, 0, 0, sw, s->height);
+    } else {
+        XSetSelectionOwner(d, XInternAtom(d, "_FRAMEWORK_SYSTEM_PANEL", False), s->window, CurrentTime);
+        XMoveWindow(d, s->window, sw-s->width, status_inset(d));
+    }
+    XSelectInput(d, root, StructureNotifyMask | SubstructureNotifyMask | PropertyChangeMask);
+}
+
 /* Set the desktop role before mapping so a WM never decorates/raises Launcher
  * as an ordinary application. Do not use override_redirect: the WM must manage it. */
 static void configure_desktop(XSurface *s, int enabled) {
@@ -93,7 +151,7 @@ static void configure_desktop(XSurface *s, int enabled) {
         s->width = bounds.width; s->height = bounds.height;
         XLowerWindow(d, s->window);
     } else XDeleteProperty(d, s->window, motif);
-    XSelectInput(d, root, enabled ? StructureNotifyMask : NoEventMask);
+    XSelectInput(d, root, StructureNotifyMask | PropertyChangeMask);
 }
 
 JNIEXPORT void JNICALL Java_com_android_wm_XWindow_nativeDesktop
@@ -106,7 +164,7 @@ JNIEXPORT void JNICALL Java_com_android_wm_XWindow_nativeDesktop
 }
 
 JNIEXPORT jlong JNICALL Java_com_android_wm_XWindow_nativeOpen
-  (JNIEnv *env, jclass type, jint width, jint height, jbyteArray title, jboolean desktop) {
+  (JNIEnv *env, jclass type, jint width, jint height, jbyteArray title, jboolean desktop, jint system_ui) {
     (void)type;
     if (width <= 0 || height <= 0) { fail(env, "Invalid X11 window size"); return 0; }
     /* The Java object serializes display access; XInitThreads also enables Xlib thread bookkeeping. */
@@ -115,6 +173,9 @@ JNIEXPORT jlong JNICALL Java_com_android_wm_XWindow_nativeOpen
     if (!s) { fail(env, "Cannot allocate X11 surface"); return 0; }
     s->display = XOpenDisplay(NULL);
     if (!s->display) { free(s); fail(env, "Cannot open X11 display; check DISPLAY"); return 0; }
+    if (system_ui == 1 && XGetSelectionOwner(s->display, XInternAtom(s->display, "_FRAMEWORK_STATUS_BAR", False)) != None) {
+        XCloseDisplay(s->display); free(s); fail(env, "SystemUI status bar already running"); return 0;
+    }
     /* Per-client mode: repeat sends presses only, never a synthetic release that
      * can split across poll batches and briefly clear a game's held-key state. */
     Bool detectable_repeat = False;
@@ -123,7 +184,7 @@ JNIEXPORT jlong JNICALL Java_com_android_wm_XWindow_nativeOpen
     s->text = malloc((size_t)s->text_capacity);
     if (!s->text) { XCloseDisplay(s->display); free(s); fail(env, "Cannot allocate input buffer"); return 0; }
     int screen = DefaultScreen(s->display);
-    s->width = width; s->height = height;
+    s->width = width; s->height = height; s->system_ui = system_ui;
     s->window = XCreateSimpleWindow(s->display, RootWindow(s->display, screen),
         0, 0, (unsigned)width, (unsigned)height, 0,
         BlackPixel(s->display, screen), WhitePixel(s->display, screen));
@@ -163,8 +224,12 @@ JNIEXPORT jlong JNICALL Java_com_android_wm_XWindow_nativeOpen
         open_input_method, (XPointer)s);
     open_input_method(s->display, (XPointer)s, NULL);
     if (desktop) configure_desktop(s, 1);
+    if (system_ui) configure_system_ui(s);
+    else { XSelectInput(s->display, DefaultRootWindow(s->display), StructureNotifyMask | PropertyChangeMask); fit_workarea(s); }
     XMapWindow(s->display, s->window);
     if (desktop) XLowerWindow(s->display, s->window);
+    if (system_ui) XRaiseWindow(s->display, s->window);
+    if (system_ui == 2) XSetInputFocus(s->display, s->window, RevertToPointerRoot, CurrentTime);
     XFlush(s->display);
     return (jlong)(intptr_t)s;
 }
@@ -205,6 +270,12 @@ JNIEXPORT jintArray JNICALL Java_com_android_wm_XWindow_nativePoll
     (void)type;
     XSurface *s = (XSurface *)(intptr_t)handle;
     /* Keep every press/release in order; replacing a batch with the latest state loses clicks. */
+    struct timespec now; clock_gettime(CLOCK_MONOTONIC, &now);
+    int64_t ms = (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+    if (!s->system_ui && ms - s->inset_check_ms >= 200) {
+        s->inset_check_ms = ms;
+        if (status_inset(s->display) != s->inset) { fit_workarea(s); XFlush(s->display); }
+    }
     jint values[3 * 256];
     int count = 0;
     if (s->closing) {
@@ -269,16 +340,26 @@ JNIEXPORT jintArray JNICALL Java_com_android_wm_XWindow_nativePoll
                 if (symbol != NoSymbol) { kind = 9; x = (int)symbol; y = (int)event.xkey.state; }
             }
         }
-        if (event.type == Expose) { kind = 1; x = s->width; y = s->height; }
+        if (event.type == Expose && event.xexpose.window == s->window) { kind = 1; x = s->width; y = s->height; }
+        if (s->system_ui && ((event.type == MapNotify && event.xmap.window != s->window) ||
+                (event.type == ConfigureNotify && event.xconfigure.event == DefaultRootWindow(s->display) &&
+                 event.xconfigure.window != s->window && event.xconfigure.window != DefaultRootWindow(s->display)))) {
+            Window other = event.type == MapNotify ? event.xmap.window : event.xconfigure.window;
+            Window bar = XGetSelectionOwner(s->display, XInternAtom(s->display, "_FRAMEWORK_STATUS_BAR", False));
+            Window panel = XGetSelectionOwner(s->display, XInternAtom(s->display, "_FRAMEWORK_SYSTEM_PANEL", False));
+            if (other != bar && other != panel) { XRaiseWindow(s->display, s->window); XFlush(s->display); }
+        }
         if (event.type == ConfigureNotify && event.xconfigure.window == DefaultRootWindow(s->display)) {
-            if (s->desktop) {
+            if (s->system_ui) { configure_system_ui(s); XFlush(s->display); }
+            else if (s->desktop) {
                 XMoveResizeWindow(s->display, s->window, 0, 0,
-                    event.xconfigure.width, event.xconfigure.height);
+                    event.xconfigure.width, event.xconfigure.height - status_inset(s->display));
+                XMoveWindow(s->display, s->window, 0, status_inset(s->display));
                 XFlush(s->display);
             }
             continue;
         }
-        if (event.type == ConfigureNotify) {
+        if (event.type == ConfigureNotify && event.xconfigure.window == s->window) {
             s->width = event.xconfigure.width; s->height = event.xconfigure.height;
             kind = 1; x = s->width; y = s->height;
         }
@@ -306,7 +387,7 @@ JNIEXPORT jintArray JNICALL Java_com_android_wm_XWindow_nativePoll
             }
         }
         if (event.type == ClientMessage && (Atom)event.xclient.data.l[0] == s->delete_window) s->closing = 1;
-        if (event.type == DestroyNotify) { s->destroyed = 1; s->closing = 1; }
+        if (event.type == DestroyNotify && event.xdestroywindow.window == s->window) { s->destroyed = 1; s->closing = 1; }
         if (s->closing) { kind = 2; x = s->width; y = s->height; }
         /* Pack pointer modifiers above the legacy kind byte; keyboard batches keep their existing format. */
         if ((event.type == ButtonPress || event.type == ButtonRelease || event.type == MotionNotify) && kind)
@@ -396,6 +477,10 @@ JNIEXPORT void JNICALL Java_com_android_wm_XWindow_nativeClose
     (void)env; (void)type;
     XSurface *s = (XSurface *)(intptr_t)handle;
     s->closing = 1;
+    if (s->system_ui == 1 && XGetSelectionOwner(s->display, XInternAtom(s->display, "_FRAMEWORK_STATUS_BAR", False)) == s->window) {
+        XSetSelectionOwner(s->display, XInternAtom(s->display, "_FRAMEWORK_STATUS_BAR", False), None, CurrentTime);
+        XDeleteProperty(s->display, DefaultRootWindow(s->display), XInternAtom(s->display, "_FRAMEWORK_STATUS_HEIGHT", False));
+    }
     if (s->im_registered) XUnregisterIMInstantiateCallback(s->display, NULL, NULL, NULL,
         open_input_method, (XPointer)s);
     if (s->input_context) XDestroyIC(s->input_context);
@@ -429,6 +514,12 @@ JNIEXPORT void JNICALL Java_com_android_wm_XWindow_nativeResize
     XSurface *s = (XSurface *)(intptr_t)handle;
     if (!s || s->destroyed || s->closing) return;
     if (width <= 0 || height <= 0) { fail(env, "Invalid X11 window size"); return; }
+    int top = status_inset(s->display);
+    if (top && !s->system_ui) {
+        int screen = DefaultScreen(s->display);
+        if (width > DisplayWidth(s->display, screen)) width = DisplayWidth(s->display, screen);
+        if (height > DisplayHeight(s->display, screen)-top) height = DisplayHeight(s->display, screen)-top;
+    }
     XResizeWindow(s->display, s->window, (unsigned)width, (unsigned)height);
     XFlush(s->display);
 }
@@ -439,6 +530,12 @@ JNIEXPORT void JNICALL Java_com_android_wm_XWindow_nativeFullscreen
     (void)env; (void)type;
     XSurface *s = (XSurface *)(intptr_t)handle;
     if (!s || s->destroyed || s->closing) return;
+    s->fullscreen = enabled;
+    if (enabled && status_inset(s->display) > 0 && !s->system_ui) {
+        int top = status_inset(s->display), screen = DefaultScreen(s->display);
+        XMoveResizeWindow(s->display, s->window, 0, top, DisplayWidth(s->display, screen), DisplayHeight(s->display, screen)-top);
+        XFlush(s->display); return;
+    }
     XEvent event = {0};
     event.type = ClientMessage;
     event.xclient.window = s->window;

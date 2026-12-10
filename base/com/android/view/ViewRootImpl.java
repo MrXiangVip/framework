@@ -39,6 +39,7 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
             mWindowAttributes.height = attrs.height;
             mWindowAttributes.fullscreen = attrs.fullscreen;
             mWindowAttributes.desktop = attrs.desktop;
+            mWindowAttributes.systemUi = attrs.systemUi;
             mWindowAttributes.setTitle(attrs.getTitle());
 
         }
@@ -46,7 +47,7 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
         resolveWindowSize();
 //      1.创建窗口
         if (mWindow == null) {
-            mWindow = new XWindow(mWidth, mHeight, mWindowAttributes.getTitle(), mWindowAttributes.desktop);
+            mWindow = new XWindow(mWidth, mHeight, mWindowAttributes.getTitle(), mWindowAttributes.desktop, mWindowAttributes.systemUi);
         }
         mWindow.setFullscreen(mWindowAttributes.fullscreen && !mWindowAttributes.desktop);
 //      2.将图像画到窗口上
@@ -85,10 +86,13 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
         } );
     }
     public void setLayoutParams(WindowManager.LayoutParams attrs) {
+        if (attrs.systemUi != mWindowAttributes.systemUi)
+            throw new IllegalArgumentException("SystemUI role must be set before attaching the window");
         mWindowAttributes.width = attrs.width;
         mWindowAttributes.height = attrs.height;
         mWindowAttributes.fullscreen = attrs.fullscreen;
         mWindowAttributes.desktop = attrs.desktop;
+            mWindowAttributes.systemUi = attrs.systemUi;
         mWindowAttributes.x = attrs.x;
         mWindowAttributes.y = attrs.y;
         mWindowAttributes.setTitle(attrs.getTitle());
@@ -150,7 +154,7 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
         long begin=mFrameTimings==null?0:System.nanoTime();
         if (mWindowSizeDirty) resolveWindowSize();
         if (mWindow == null) {
-            mWindow = new XWindow(mWidth, mHeight, mWindowAttributes.getTitle(), mWindowAttributes.desktop);
+            mWindow = new XWindow(mWidth, mHeight, mWindowAttributes.getTitle(), mWindowAttributes.desktop, mWindowAttributes.systemUi);
         }
         if (mFrameBuffer == null || mFrameBuffer.getWidth() != mWidth
                 || mFrameBuffer.getHeight() != mHeight) {

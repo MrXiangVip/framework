@@ -81,6 +81,8 @@ public class ActivityManagerService  implements AutoCloseable{
             worker.setDaemon(true);
             worker.start();
         }
+        if (mPackageManagerService.getPackageForActivity("com.packages.systemui.SystemUI") != null)
+            startActivity("com.packages.systemui.SystemUI");
         startHomeActivityLocked( "systemReady");
 
     }

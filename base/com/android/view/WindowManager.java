@@ -15,6 +15,8 @@ public interface WindowManager extends ViewManager {
         public boolean fullscreen;
         /** Desktop background window, below application windows. */
         public boolean desktop;
+        /** 0: application, 1: status bar, 2: expandable system panel. Set before attachment. */
+        public int systemUi;
         private String title = "";
         public void setTitle(CharSequence value) { title = value == null ? "" : value.toString(); }
         public String getTitle() { return title; }
