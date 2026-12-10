@@ -32,13 +32,18 @@ if [[ "$mode" == native ]]; then
     source "$SESSION_BASE/input-method.sh"
     exec "$@"
 fi
-for dependency in Xephyr setsid; do
-    if ! command -v "$dependency" >/dev/null; then
-        echo "Full desktop mode requires $dependency. On Ubuntu: sudo apt install xserver-xephyr" >&2
-        echo 'Use --native-display only for a display server providing a full Linux desktop.' >&2
-        exit 1
-    fi
-done
+if ! command -v Xephyr >/dev/null; then
+    # Nested desktop is unavailable; degrade to the display the caller already has
+    # instead of failing a build that is otherwise complete.
+    echo 'Xephyr not found, falling back to the native display.' >&2
+    echo 'Install it for a nested desktop: sudo apt install xserver-xephyr' >&2
+    source "$SESSION_BASE/input-method.sh"
+    exec "$@"
+fi
+if ! command -v setsid >/dev/null; then
+    echo 'Full desktop mode requires setsid (util-linux).' >&2
+    exit 1
+fi
 session_dir="$(mktemp -d "${TMPDIR:-/tmp}/framework-desktop.XXXXXXXX")"
 server_pid=''
 app_pid=''
