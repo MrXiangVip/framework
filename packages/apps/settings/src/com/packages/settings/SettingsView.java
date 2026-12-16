@@ -18,6 +18,7 @@ import java.util.concurrent.*;
 /** Settings preferences, actual packaged applications, and read-only host information. */
 public class SettingsView extends ViewGroup {
     private boolean updatingInputs, closed;
+    private boolean wallpaperResumed = true;
     private final Path file;
     private final SettingsStore store;
     private SettingsStore.Values values = SettingsStore.Values.defaults();
@@ -91,7 +92,7 @@ public class SettingsView extends ViewGroup {
     }
     private void persist(SettingsStore.Values saved, String message) { work("Saving settings...", () -> { store.save(saved); return () -> { apply(saved); confirming = false; status = message; }; }); }
     private void changed() { dirty = true; status = "Unsaved changes"; invalidate(); }
-    private void section(String value) { section = value; page = 0; selected = -1; clearFocus(); confirming = false; requestLayout(); invalidate(); if (!value.equals("general")) refresh(); }
+    private void section(String value) { section = value; wallpaper.setPreviewActive(wallpaperResumed && value.equals("wallpaper")); page = 0; selected = -1; clearFocus(); confirming = false; requestLayout(); invalidate(); if (!value.equals("general")) refresh(); }
     private void refresh() {
         if (section.equals("disabled_apps")) work("正在读取已停用应用…", () -> {
             List<LauncherActivityInfo> found = ActivityManagerClient.getDisabledApplications();
@@ -116,6 +117,7 @@ public class SettingsView extends ViewGroup {
             return () -> { disabledApps = entries; selected = -1; page = 0; status = "已重新启用：" + app.label; };
         });
     }
+    public void setWallpaperResumed(boolean value) { wallpaperResumed = value; wallpaper.setPreviewActive(value && section.equals("wallpaper")); }
     public void close() { wallpaper.close(); closed = true; ui.removeMessages(0); io.shutdownNow(); }
 
     private void open() {

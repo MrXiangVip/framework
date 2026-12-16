@@ -63,7 +63,7 @@ build.sh → base/app_main.cpp → JVM → ZygoteInit
 | messager | 本地消息界面与存储，不代表接入电信短信 |
 | filebrowser | 本地文件浏览、复制等操作，包含路径与符号链接处理 |
 | gallery | 图片目录扫描、缩略图及大图采样，限制扫描与解码规模 |
-| camera | 通过 FFmpeg/V4L2 获取画面，另有演示模式与阻塞看门狗 |
+| camera | 通过 CameraManager → CameraService → JNI V4L2 HAL 获取画面，另有演示模式与采集超时 |
 | video | FFprobe 获取媒体信息，FFmpeg 解码图像/PCM，JavaSound 播放；会话替换处理 seek 与退出 |
 | settings | 本地配置界面、验证与文件持久化，不等于系统级设置服务 |
 | browser | 框架 UI 与独立 Java 17 CEF/JCEF OSR 进程通信，像素及输入通过私有管道传输 |
@@ -100,7 +100,7 @@ build.sh → base/app_main.cpp → JVM → ZygoteInit
 
 ### 电子书及媒体
 
-电子书对导入大小、解压累计量、章节路径、XML 外部资源等设置边界；PDF 渲染限制像素数。视频/相机把 FFmpeg 当外部工作进程，显式处理退出、超时、会话过期和错误输出，框架本身没有实现媒体解码器。
+电子书对导入大小、解压累计量、章节路径、XML 外部资源等设置边界；PDF 渲染限制像素数。视频把 FFmpeg 当外部工作进程；相机通过系统服务与 JNI V4L2 HAL 直接采集。两者处理退出、超时和错误，框架本身没有实现媒体解码器。
 
 ## 本次核实的问题
 

@@ -27,7 +27,7 @@ public final class WallpaperStore {
                 Paths.get(System.getProperty("user.home"), ".framework", "wallpaper.properties").toString())));
     }
     public static Selection builtin(String id) {
-        if (!Arrays.asList("mountain", "dusk", "ocean").contains(id)) throw new IllegalArgumentException("未知内置壁纸");
+        if (!Arrays.asList("mountain", "dusk", "ocean", "ripples", "stars", "fireflies", "particles").contains(id)) throw new IllegalArgumentException("未知内置壁纸");
         return new Selection(id, null);
     }
     public Selection load() throws IOException {

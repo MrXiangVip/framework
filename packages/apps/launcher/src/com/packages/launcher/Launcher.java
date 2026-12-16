@@ -192,6 +192,14 @@ public class Launcher extends Activity {
 
     private void toast(String message) { Toast.makeText(this, message, Toast.LENGTH_LONG).show(); }
 
+    @Override protected void onPause() {
+        if (wallpaper != null) wallpaper.setPaused(true);
+        super.onPause();
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if (wallpaper != null) wallpaper.setPaused(false);
+    }
     @Override protected void onDestroy() {
         destroyed = true;
         if (wallpaper != null) wallpaper.close();

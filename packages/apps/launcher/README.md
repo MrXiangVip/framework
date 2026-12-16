@@ -172,3 +172,17 @@ classes as well as Settings and Launcher when installing this change. Use
 `bash packages/apps/settings/tests/run-tests.sh` for the wallpaper storage and
 native Settings-to-Launcher tests. See the Settings README for limits and profile
 path overrides.
+
+## 动态壁纸
+
+在 **设置 → 壁纸** 的第二行选择 **水波纹 / 星空 / 萤火虫 / 粒子**，预览后点击应用。
+支持带波峰明暗、交叠干涉、水底折射与焦散光纹的水面波纹、星点闪烁与流星、夜间山野萤火虫、上浮粒子与连线。
+选择保存在原有壁纸配置中，重启后恢复；原有三款静态背景及图片壁纸继续可用。
+
+动态场景在独立 worker 上绘制，最高 20 帧/秒、约 102 万内部像素，按桌面大小缩放。
+复用背景与两张帧缓冲，工作线程不会改写当前正在显示的图像；配置仍每秒检查一次。
+Launcher 最小化/暂停时停止动画调度，恢复后继续；销毁时清理任务与工作线程。
+当前没有检测其他窗口完全遮挡桌面的情况；帧率上限不代表所有设备都能达到该帧率。
+
+水波纹使用有界的低分辨率波面采样网格，再平滑放大到壁纸尺寸，避免逐帧在整张桌面上计算波面。
+这是程序化浅水视觉效果，尚未模拟障碍物反射及完整流体动力学。

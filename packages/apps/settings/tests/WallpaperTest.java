@@ -21,7 +21,22 @@ public final class WallpaperTest {
     private static Path directory, original, config;
     private static String driver;
     private static ServerSocket server;
-    private static int stage;
+    private static int stage, liveIndex;
+    private static final String[] LIVE = {"ripples","stars","fireflies","particles"};
+    private static long liveFrame;
+    private static long hash(BufferedImage image) {
+        long value=1; for(int y=350;y<600;y+=2) for(int x=1050;x<1260;x+=2) value=31*value+image.getRGB(x,y); return value;
+    }
+    private static boolean desktopScene(String id) {
+        BufferedImage actual=frame(), expected=WallpaperRenderer.builtin(id,1280,800);
+        long difference=0; int samples=0;
+        // Empty right edge, away from application icons, cards and Toasts.
+        for(int y=300;y<600;y+=3) for(int x=1230;x<1275;x+=3) {
+            int a=actual.getRGB(x,y), b=expected.getRGB(x,y);
+            for(int shift:new int[]{0,8,16}) { difference+=Math.abs(((a>>>shift)&255)-((b>>>shift)&255)); samples++; }
+        }
+        return difference < samples*(id.equals("ripples") ? 14L : 4L);
+    }
     private static long deadline;
     private static final int PHOTO = 0xff143f66;
     private static void check(boolean ok, String message) { if (!ok) throw new AssertionError(message); }
@@ -85,13 +100,32 @@ public final class WallpaperTest {
                     ImageIO.write(ViewRootImpl.renderToImage(settings,size[0],size[1]), "png",new File("out/settings-tests/wallpaper-settings-"+size[0]+"x"+size[1]+".png"));
                     check(settings.findViewById("wallpaper_apply").getWidth() > 0, "Responsive Apply control");
                 }
-                settings.close(); launcher.performDestroy(); root.close(); server.close(); break;
+                ViewRootImpl.renderToImage(settings,640,800);
+                click("wallpaper_"+LIVE[0]); break;
             case 12:
+                check(store.load().builtin.equals(liveIndex==0?"mountain":LIVE[liveIndex-1]), "Live preview must not apply");
+                screenshot("wallpaper-live-preview-"+LIVE[liveIndex],false);
+                click("wallpaper_apply"); break;
+            case 13:
+                if(!store.load().builtin.equals(LIVE[liveIndex]) || !desktopScene(LIVE[liveIndex])) return;
+                liveFrame=hash(frame()); break;
+            case 14:
+                if(hash(frame())==liveFrame) return;
+                screenshot("wallpaper-live-desktop-"+LIVE[liveIndex],true);
+                liveIndex++;
+                if(liveIndex<LIVE.length) { click("wallpaper_"+LIVE[liveIndex]); stage=12; return; }
+                launcher.performDestroy(); createLauncher(); break;
+            case 15:
+                check(store.load().builtin.equals("particles"), "Live profile restart"); if(!desktopScene("particles")) return; liveFrame=hash(frame()); break;
+            case 16:
+                if(hash(frame())==liveFrame) return;
+                settings.close(); launcher.performDestroy(); root.close(); server.close(); break;
+            case 17:
                 for (Thread thread : Thread.getAllStackTraces().keySet()) if (thread.isAlive() && thread.getName().equals("launcher-layout")) return;
                 try (java.util.stream.Stream<Path> paths = Files.walk(directory)) {
                     for (Path path : (Iterable<Path>) paths.sorted(java.util.Comparator.reverseOrder())::iterator) Files.deleteIfExists(path);
                 }
-                System.out.println("PASS: X11 wallpaper presets, preview-only selection, file picker, corrupt import, Apply, automatic desktop update, source deletion, restart, missing/corrupt fallback and responsive settings"); System.exit(0); break;
+                System.out.println("PASS: X11 wallpaper presets, preview-only selection, file picker, corrupt import, Apply, automatic desktop update, source deletion, restart, missing/corrupt fallback responsive settings and all four live wallpaper selections/previews/apply/restart"); System.exit(0); break;
         }
         stage++;
     }
@@ -125,7 +159,7 @@ public final class WallpaperTest {
         Files.write(directory.resolve("bad.png"),new byte[]{1,2,3}); store = new WallpaperStore(config);
         createLauncher(); settings = new SettingsView(null,null); panel = (WallpaperView) settings.findViewById("wallpaper_panel");
         root = new ViewRootImpl(null,0); root.setView(settings,new WindowManager.LayoutParams(640,800),null,0);
-        deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(35);
+        deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(55);
         Handler handler = new Handler(message -> { try { tick(); } catch(Throwable error) { error.printStackTrace(); System.exit(1); } return true; });
         ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r); t.setDaemon(true); return t; });
         timer.scheduleWithFixedDelay(() -> handler.sendMessage(handler.obtainMessage(0,null)),300,180,TimeUnit.MILLISECONDS); Looper.loop();

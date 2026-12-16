@@ -29,6 +29,9 @@ export LD_LIBRARY_PATH="$VPATH/com/android:${LD_LIBRARY_PATH:-}"
 echo "编译window动态库"
 gcc -fPIC "${JNI_INC[@]}" -shared -o com/android/libwindow.so com/android/XWindow.c -lX11
 
+echo "Compile V4L2 camera HAL"
+gcc -O2 -Wall -Wextra -fPIC "${JNI_INC[@]}" -shared -o com/android/libcamera.so com/android/CameraV4l2.c
+
 echo "编译 app_process"
 g++ -D__int64="long long" "${JNI_INC[@]}" -o app_process app_main.cpp -L"$JVM_LIB" -ljvm
 export LD_LIBRARY_PATH="$JVM_LIB:$LD_LIBRARY_PATH"

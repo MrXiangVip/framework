@@ -66,7 +66,11 @@ public final class SystemServer {
     }
 
     private void startCoreServices() {
-
+        try {
+            new com.android.server.camera.CameraService(Integer.getInteger("framework.camera.port", 10003));
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot publish CameraService", e);
+        }
     }
 
     private void startOtherServices() {

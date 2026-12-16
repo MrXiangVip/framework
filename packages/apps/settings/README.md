@@ -39,3 +39,9 @@ The test script also covers image persistence, bounded large-image decoding,
 atomic save failures, native wallpaper selection/import, automatic desktop
 updates, source deletion, restart and corrupt-image fallback. Wallpaper screenshots
 are saved as `out/settings-tests/wallpaper-*.png`.
+
+Four procedural live wallpapers are available in the second preset row: 水波纹,
+星空, 萤火虫 and 粒子. Their previews animate while the wallpaper tab is visible;
+selection still requires Apply. Preview animation stops when switching tabs,
+opening the file picker, minimizing or destroying Settings. These are built-in
+scenes, not imported video wallpapers; existing PNG/JPEG import is unchanged.

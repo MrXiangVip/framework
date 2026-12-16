@@ -1,6 +1,7 @@
 out/
 external/
 *.class
+/base/com/android/libcamera.so
 .idea
 skills/
 

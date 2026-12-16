@@ -9,6 +9,9 @@ public final class WallpaperRenderer {
     private WallpaperRenderer() {}
     public static BufferedImage builtin(String id, int width, int height) {
         BufferedImage image = new BufferedImage(Math.max(1, width), Math.max(1, height), BufferedImage.TYPE_INT_RGB);
+        if (AnimatedWallpaper.supports(id)) {
+            new AnimatedWallpaper(id, width, height).render(image, 0); return image;
+        }
         int[] colors = "dusk".equals(id)
                 ? new int[]{0x666e9e,0xefc7b3,0xffdfb5,0xb2a6b3,0x89869f,0x666b8d,0x4e5479,0x373f66}
                 : "ocean".equals(id)
