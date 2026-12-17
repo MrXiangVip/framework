@@ -2,6 +2,8 @@ What I cannot create, I do not understand. -费曼
 
 我无法创造的，我就不理解。创造就是探索本质的过程。
 # framework
+
+项目架构动画：[打开交互演示](doc/architecture/index.html)（下载后用浏览器打开，支持离线播放）。
 开发环境：ubuntu20.04 
 
 JAVA 版本： OpenJDK 1.8

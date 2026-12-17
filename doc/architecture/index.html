@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Framework · 架构放映室</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1018;--panel:#111a26;--line:#263345;--text:#edf4fd;--muted:#94a5b9;--accent:#73e1c0;--blue:#89baff;--orange:#ffbc7b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 65% 0,#15293b 0,transparent 55%),var(--bg);color:var(--text);font:14px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}button,select,input{font:inherit}button,select{color:var(--text);background:#172333;border:1px solid var(--line);border-radius:9px;cursor:pointer}button{padding:9px 15px}button:hover,select:hover{border-color:var(--accent)}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}a{color:var(--blue)}header,main,footer{max-width:1440px;margin:auto;padding-left:38px;padding-right:38px}header{padding-top:34px}.eyebrow{color:var(--accent);letter-spacing:3px;font-size:11px;font-weight:700}.topline{display:flex;justify-content:space-between;align-items:center;gap:20px}h1{font-size:clamp(27px,3vw,40px);letter-spacing:-1.5px;margin:8px 0}header p{color:var(--muted);margin:2px 0 25px}.tag{font-size:12px;border:1px solid var(--line);border-radius:30px;padding:6px 13px;color:var(--muted);white-space:nowrap}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:22px}.tabs button{background:transparent;color:var(--muted);padding:8px 17px}.tabs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#10261f;font-weight:700}.workspace{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:18px}.board,.inspector,.transport{border:1px solid var(--line);background:#101925d9;border-radius:16px}.board{overflow:hidden}.board-head{padding:20px 23px 0;display:flex;align-items:start;justify-content:space-between;gap:15px}.board-head h2{font-size:19px;margin:0 0 3px}.board-head p{margin:0;color:var(--muted);font-size:12px}.live{display:flex;align-items:center;gap:7px;color:var(--accent);font-size:11px;letter-spacing:1px}.live i{width:6px;height:6px;border-radius:50%;background:currentColor}.diagram{width:100%;display:block;min-height:330px}.edge{fill:none;stroke:#35475d;stroke-width:1.5;opacity:.65}.edge.active{stroke:var(--accent);stroke-width:2.5;opacity:1}.edge.done{stroke:#537d78;opacity:.8}.node rect.card{fill:#172231;stroke:#334155;stroke-width:1}.node text{pointer-events:none}.node{cursor:pointer;outline:none}.node:hover rect.card,.node:focus-visible rect.card{stroke:var(--blue)}.node.active rect.card{stroke:var(--accent);fill:#19332f;stroke-width:1.8}.node.done rect.card{stroke:#47786c}.node .title{fill:var(--text);font-size:15px;font-weight:650}.node .sub{fill:var(--muted);font-size:10px}.node .badge{fill:var(--accent);font-size:9px;letter-spacing:.6px}.node .num{fill:#50637a;font-size:10px}.particle{fill:var(--accent);filter:drop-shadow(0 0 5px #73e1c0)}.caption{margin:0 20px 20px;padding:15px 17px;background:#0c1420;border-left:3px solid var(--accent);border-radius:5px;min-height:89px}.caption strong{display:block;font-size:15px;margin-bottom:4px}.caption p{margin:0;color:var(--muted);font-size:13px}.inspector{padding:23px;display:flex;flex-direction:column;min-width:0}.label{font-size:10px;letter-spacing:2px;color:var(--muted);text-transform:uppercase}.inspector h3{font-size:21px;line-height:1.4;margin:13px 0 8px;overflow-wrap:anywhere}.inspector p{color:var(--muted);font-size:13px}.process{color:var(--orange);font-size:11px;margin:3px 0 14px}.rule{height:1px;background:var(--line);margin:17px 0}.source{font:11px/1.7 ui-monospace,monospace;overflow-wrap:anywhere;display:block;margin-top:7px}.inspector .hint{font-size:11px;margin-top:auto;padding-top:22px}.transport{margin-top:18px;padding:17px 22px;display:flex;align-items:center;gap:15px}.primary{background:var(--accent);color:#10261f;border-color:var(--accent);font-weight:700;min-width:88px}.seek{flex:1;min-width:50px;accent-color:var(--accent);cursor:pointer}.counter{font:12px ui-monospace,monospace;color:var(--muted);white-space:nowrap}select{padding:8px}.transport label{color:var(--muted);font-size:12px}.note{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin:24px 0}.note article{border-top:1px solid var(--line);padding-top:13px}.note b{font-size:12px}.note p{font-size:12px;color:var(--muted);margin:6px 0}footer{color:#6e8199;font-size:11px;padding-bottom:25px;display:flex;justify-content:space-between;gap:15px}.key{font:10px monospace;border:1px solid var(--line);padding:2px 5px;border-radius:4px} @media(max-width:1000px){.workspace{grid-template-columns:1fr}.inspector{display:block}.inspector .hint{padding-top:5px}.inspector h3{font-size:18px;margin-top:7px}.rule{margin:10px 0}.diagram{min-height:0}.source{display:inline-block;margin-right:14px}.inspector p{margin:5px 0}}@media(max-width:600px){header,main,footer{padding-left:16px;padding-right:16px}header{padding-top:20px}.tag{display:none}.transport{flex-wrap:wrap;gap:10px;padding:14px}.seek{order:5;flex-basis:100%}.note{grid-template-columns:1fr;gap:8px}.tabs button{padding:7px 10px;font-size:12px}.board-head{padding:16px 15px 0}.caption{margin:0 12px 12px}.board-head h2{font-size:16px}footer{display:block}}
+</style>
+</head>
+<body>
+<header>
+<div class="topline"><div><div class="eyebrow">FRAMEWORK / CODE IN MOTION</div><h1>看见你的系统如何运行。</h1></div><span class="tag">Linux · Java · JNI · X11</span></div>
+<p>从启动一台桌面系统，到摄像头的一帧画面。跟着光点，沿真实代码走一遍。</p>
+<nav class="tabs" aria-label="选择演示场景" id="tabs"></nav>
+</header>
+<main>
+<div class="workspace">
+<section class="board" aria-label="架构动画">
+<div class="board-head"><div><h2 id="scene-title"></h2><p id="scene-sub"></p></div><span class="live"><i></i><span id="play-state">播放中</span></span></div>
+<svg id="diagram" class="diagram" viewBox="0 0 900 510" role="img" aria-labelledby="svg-title svg-desc"><title id="svg-title">项目架构流程动画</title><desc id="svg-desc">连线表示当前场景的调用或数据流，点击模块可查看源码职责。</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#527668"/></marker></defs><g id="edges"></g><g id="nodes"></g><circle id="particle" class="particle" r="5" visibility="hidden"/></svg>
+<div class="caption" role="status" aria-live="polite"><strong id="step-title"></strong><p id="step-text"></p></div>
+</section>
+<aside class="inspector" aria-label="模块详情"><div class="label">MODULE INSPECTOR / 模块详情</div><h3 id="module-title"></h3><div class="process" id="module-process"></div><p id="module-text"></p><div class="rule"></div><div class="label">SOURCE / 对应源码</div><div id="sources"></div><p class="hint">点击任意模块查看职责。动画展示调用顺序，光点速度不代表实际耗时。</p></aside>
+</div>
+<div class="transport" aria-label="播放控制">
+<button id="toggle" class="primary" aria-label="暂停动画">Ⅱ 暂停</button><button id="restart" aria-label="从头播放当前场景">↺ 重播</button><button id="next" aria-label="暂停并前进一个步骤">下一步 →</button>
+<input class="seek" id="seek" type="range" min="0" value="0" step="0.01" aria-label="动画进度"><span class="counter" id="counter"></span>
+<label for="speed">速度</label><select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+</div>
+<div class="note"><article><b>01 / 默认 spawn 模式</b><p>SystemServer 与应用使用独立 JVM；Zygote 接收启动请求并创建进程。</p></article><article><b>02 / 项目自己的实现</b><p>本机 Socket 做服务通信；普通界面使用软件图像与 X11 绘制。</p></article><article><b>03 / 当前相机模型</b><p>JNI 直接访问 V4L2；拍照保存最新预览帧，没有独立高分辨率拍摄请求。</p></article></div>
+</main>
+<footer><span>基于本仓库源码 · 无网络依赖 · 可离线播放</span><span><span class="key">Space</span> 播放 / 暂停　<span class="key">← →</span> 逐步查看</span></footer>
+<script>
+'use strict';
+const SRC={boot:'base/app_main.cpp',zygote:'base/com/android/ZygoteInit.java',desktop:'base/com/android/os/DesktopProcess.java',system:'base/com/android/server/SystemServer.java',ams:'base/com/android/am/ActivityManagerService.java',pms:'base/com/android/pm/PackageManagerService.java',activity:'base/com/android/app/ActivityThread.java',view:'base/com/android/view/ViewRootImpl.java',native:'base/com/android/XWindow.c',camera:'packages/apps/camera/src/com/packages/camera/CameraView.java',capture:'packages/apps/camera/src/com/packages/camera/CameraCapture.java',manager:'base/com/android/hardware/camera/CameraManager.java',service:'base/com/android/server/camera/CameraService.java',hal:'base/com/android/server/camera/V4l2CameraHal.java',v4l:'base/com/android/CameraV4l2.c'};
+// A snake layout keeps each scene readable without crossing edges.
+const POS=[[40,62],[340,62],[640,62],[640,220],[340,220],[40,220],[40,378],[340,378],[640,378]];
+const node=(title,sub,process,text,sources)=>({title,sub,process,text,sources});
+const scenes=[
+{tab:'01 系统启动',title:'从 native 入口，到桌面就绪',sub:'展示默认 spawn 模式；每个模块标注其所在进程。',nodes:[
+node('app_process','JNI_CreateJavaVM','启动进程','C++ 入口创建 JVM，然后调用 com.android.ZygoteInit.main()。',['boot']),
+node('ZygoteInit','注册 Zygote Socket','启动进程','注册启动请求端点；默认使用 DesktopProcess 启动独立 JVM，而非直接 fork HotSpot。',['zygote']),
+node('DesktopProcess','启动 SystemServer JVM','启动进程 → 新进程','通过 ProcessBuilder 启动 SystemServer，传递框架类路径与 framework.* 配置。',['desktop']),
+node('SystemServer','Looper + 系统 Context','系统服务进程','准备主线程消息循环，按顺序启动基础、核心和其他服务。',['system']),
+node('AMS + PMS','组件解析与应用管理','系统服务进程','AMS 持有 PMS；PMS 扫描 Manifest，建立包与 Activity 索引。',['ams','pms']),
+node('CameraService','发布相机服务','系统服务进程','startCoreServices 发布本机相机端点；尚不打开摄像头，设备在客户端请求后打开。',['system','service']),
+node('systemReady()','解析 HOME 并请求启动','系统服务进程','AMS 解析 HOME 并发出桌面启动请求；随后 SystemServer 初始化 WMS。',['system','ams']),
+node('Zygote → 应用 JVM','启动 Launcher','启动进程 → 桌面进程','通过 Zygote 创建 Launcher 的独立 JVM，由 ActivityThread 进入应用生命周期。',['desktop','activity']),
+node('Launcher','桌面界面与图标','桌面应用进程','通过框架查询可启动 Activity，绘制桌面，接收用户点击。',['activity'])],steps:[
+['创建运行环境','native 入口先创建 JVM，再进入 Java 启动逻辑。'],['建立启动入口','Zygote 注册端点，并选择默认 spawn 模式。'],['启动系统服务进程','DesktopProcess 创建一个新的 JVM，运行 SystemServer。'],['编排核心服务','SystemServer 准备 Looper 和系统 Context。'],['发现应用','AMS 关联 PMS，扫描包并解析组件。'],['相机服务就绪','发布 CameraService；这一步不代表摄像头已经开始采集。'],['请求启动桌面','systemReady() 请求 HOME 启动，系统也初始化窗口管理服务。'],['创建桌面进程','Zygote 接收启动请求，为 Launcher 创建独立 JVM。'],['显示桌面','ActivityThread 驱动 Launcher 的生命周期和界面显示。']]},
+{tab:'02 打开应用',title:'一次点击，如何变成一个应用窗口',sub:'控制请求跨进程传递，应用代码由自己的 ClassLoader 加载。',nodes:[
+node('Launcher','用户点击应用图标','桌面应用进程','图标对应 Manifest 中声明的 Activity；桌面向 ActivityManagerClient 提交启动请求。',['ams']),
+node('ActivityManagerClient','本机 Socket 请求','桌面应用 → 系统服务','发送 Activity 启动请求；通信使用项目自己的回环 TCP 协议。',['ams']),
+node('AMS → PMS','解析组件和 APK 路径','系统服务进程','根据目标 Activity 找到所属包，生成包含包名、Activity 名和 APK 路径的启动信息。',['ams','pms']),
+node('Process.start()','发送启动元数据','系统服务 → Zygote','将 ApplicationStartInfo 交给 Zygote，不把应用 APK 混入框架启动类路径。',['ams']),
+node('Zygote / DesktopProcess','创建独立 JVM','启动进程','默认 spawn 模式使用新的 Java 进程启动 ActivityThread。',['zygote','desktop']),
+node('ActivityThread','应用进程入口','新应用进程','解析启动信息，建立应用运行环境。',['activity']),
+node('LoadedApk','独立 ClassLoader','应用进程','按 APK 路径加载应用类和资源，隔离不同应用的类。',['activity']),
+node('Activity','onCreate → onResume','应用进程','实例化目标 Activity，加载布局并执行生命周期。',['activity']),
+node('ViewRootImpl','创建窗口并绘制','应用进程 → X11','将 DecorView 接入窗口系统，完成测量、布局和首帧绘制。',['view','native'])],steps:[
+['点击图标','桌面拿到要启动的 Activity。'],['发送请求','ActivityManagerClient 通过本机 Socket 请求 AMS。'],['解析目标','AMS 使用 PMS 找到包、Activity 与 APK 路径。'],['请求新进程','Process.start 将应用启动信息发送到 Zygote。'],['创建应用 JVM','DesktopProcess 启动独立 Java 进程。'],['进入应用运行时','ActivityThread 接收启动参数。'],['加载应用代码','LoadedApk 创建应用专属 ClassLoader。'],['执行生命周期','Activity 创建布局并进入可交互状态。'],['首帧上屏','ViewRootImpl 完成布局、软件绘制与 X11 提交。']]},
+{tab:'03 界面绘制',title:'普通 View 的一帧，如何出现在屏幕上',sub:'这是框架软件 UI 的绘制路径；游戏和浏览器还可能有自己的渲染后端。',nodes:[
+node('View 状态变化','invalidate / requestLayout','应用进程','内容变更触发重绘；尺寸或结构变更还会请求重新布局。',['view']),
+node('帧调度','Choreographer / FrameClock','应用 UI 线程','合并绘制需求，在帧调度时执行遍历，避免每个状态变化都立即完整绘制。',['view']),
+node('ViewRootImpl','performTraversals','应用 UI 线程','协调窗口尺寸、View 树测量、布局和绘制。',['view']),
+node('Measure / Layout','确定尺寸与位置','应用 UI 线程','按需要遍历 View 树，计算每个节点的大小和相对位置。',['view']),
+node('View.draw(Canvas)','背景、内容与子 View','应用 UI 线程','View 将自身内容绘制到 Canvas，ViewGroup 继续绘制子节点。',['view']),
+node('BufferedImage','软件帧缓冲','应用进程内存','Java 软件绘制写入图像缓冲；ViewRootImpl 会复用可用缓冲。',['view']),
+node('XWindow.present','JNI 提交像素','应用进程 → native','将完成的帧交给 native 窗口桥接。提交同步复制像素。',['view','native']),
+node('X11 窗口','XPutImage 等 native 操作','X11 显示系统','通过 X11 把客户端图像提交到窗口。',['native']),
+node('屏幕画面','可见的应用界面','显示输出','普通 UI 不经过 Android SurfaceFlinger；它使用本项目的 X11 窗口路径。',['view','native'])],steps:[
+['内容发生变化','View 请求重绘或重新布局。'],['等待帧调度','绘制需求进入框架帧调度。'],['遍历界面树','ViewRootImpl 组织这一帧的工作。'],['确定几何信息','需要时测量并布局 View。'],['绘制界面','View.draw 将背景、内容、子 View 画入 Canvas。'],['得到软件帧','绘制结果保存在 BufferedImage 中。'],['进入 native 层','XWindow.present 通过 JNI 提交像素。'],['提交窗口图像','X11 接收软件帧。'],['看见这一帧','桌面显示更新后的应用内容。']]},
+{tab:'04 相机预览',title:'摄像头的一帧，如何到达 CameraView',sub:'先打开设备；之后重复“请求一帧 → 采集 → 回传 → 绘制”。',nodes:[
+node('CameraView','startPreview()','相机应用进程','创建 CameraCapture，启动后台采集线程；界面定时刷新。',['camera','capture']),
+node('CameraManager','openCamera / nextFrame','相机应用进程','通过回环 Socket 打开会话；每次 nextFrame 发送一个取帧请求。',['manager']),
+node('CameraService','设备占用与会话管理','系统服务进程','真实设备同一时间只允许一个会话；服务持有 HAL，客户端断开后释放。',['service']),
+node('V4l2CameraHal','Java → JNI','系统服务进程','服务内的硬件后端，将打开、读取、关闭映射到原生方法。',['hal']),
+node('V4L2 驱动 / 摄像头','采集到 MMAP 缓冲','Linux 内核 / 硬件','nativeOpen 配置 640×480 YUYV 和映射缓冲；nativeRead 等待帧并取出缓冲。',['v4l']),
+node('YUYV → RGB','原生像素转换','系统服务进程 · native','按驱动提供的行跨度转换像素，再将缓冲重新排队给驱动继续采集。',['v4l']),
+node('Socket 图像回传','尺寸 + RGB 像素','系统服务 → 相机应用','CameraService 返回帧；CameraManager 读取并组装 BufferedImage。当前会复制像素。',['service','manager']),
+node('最新预览帧','CameraCapture.frame','相机后台线程','保存最新完整帧，约每 100ms 请求下一帧，供 UI 读取。',['capture']),
+node('CameraView.onDraw','Canvas.drawImage','相机 UI 线程','按比例把最新图像画入普通 View；这里不是 Android 的 SurfaceView。',['camera'])],steps:[
+['打开预览','应用创建采集线程，准备连接服务。'],['请求相机服务','打开 Socket 会话，之后逐帧发送 nextFrame 请求。'],['服务取得设备','CameraService 检查设备占用，创建并持有 HAL。'],['进入硬件后端','V4l2CameraHal 通过 JNI 调用原生采集。'],['驱动采集画面','配置后启动流，等待完整 YUYV 图像缓冲。'],['转换像素','nativeRead 将 YUYV 转成 RGB，并归还驱动缓冲。'],['把帧交回应用','尺寸与 RGB 数据通过 Socket 返回应用。'],['更新最新图像','后台线程替换最新 BufferedImage，UI 获取完整帧。'],['显示预览','CameraView 用 Canvas 绘制；后续帧重复取帧与显示。']]},
+{tab:'05 点击拍照',title:'保存这一刻：当前拍照实现',sub:'没有重新触发硬件拍摄；保存最近收到的 640×480 预览图。',nodes:[
+node('Capture 按钮','用户点击','相机 UI 线程','按钮点击触发 CameraView.takePhoto()。',['camera']),
+node('getPreviewFrame()','获取最近一帧','相机应用进程','从 CameraCapture 获取最新 BufferedImage；没有预览时提示无法拍照。',['camera','capture']),
+node('保存状态检查','避免重复并发保存','相机 UI 线程','saving 标志阻止重复保存，界面显示 Saving photo。',['camera']),
+node('后台保存线程','camera-photo-writer','相机应用后台线程','使用当前帧快照进行文件写入，不在 UI 线程做 JPEG 编码。',['camera']),
+node('创建照片文件','IMG_时间戳_…jpg','相机应用进程','创建输出目录和唯一文件名，默认在 ~/Pictures/FrameworkCamera。',['capture']),
+node('ImageIO.write','JPEG 编码','相机应用进程','将 BufferedImage 编码为 JPEG；失败时清理未完成文件。',['capture']),
+node('照片落盘','本地 JPEG 文件','主机文件系统','保存的是预览图尺寸，可用 framework.camera.output 修改目录。',['capture']),
+node('保存结果','lastPhoto / notification','相机应用进程','保存成功记录路径，失败记录错误，最后复位 saving 标志。',['camera']),
+node('界面反馈','下次刷新显示结果','相机 UI 线程','预览刷新时画出保存提示；摄像头预览可继续运行。',['camera'])],steps:[
+['按下快门','点击 Capture 按钮。'],['取已有画面','读取最新预览图；这里没有向 HAL 发起独立拍照请求。'],['检查保存状态','避免重复任务并显示保存中。'],['交给后台线程','保持 UI 可以继续刷新。'],['准备输出路径','创建目录和唯一 JPEG 文件。'],['编码图片','ImageIO 把预览图编码为 JPEG。'],['完成写入','照片存入本地目录。'],['更新保存结果','记录照片位置或错误信息，并解除保存状态。'],['显示提示','界面显示保存结果，预览继续。']]}
+];
+const $=id=>document.getElementById(id), ns='http://www.w3.org/2000/svg';
+let sceneIndex=0,position=0,playing=!matchMedia('(prefers-reduced-motion: reduce)').matches,speed=1,lastTime=0,lastStep=-1,selected=-1;
+const duration=2300;
+function svg(tag,attrs,parent){const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);parent.appendChild(el);return el;}
+function text(parent,x,y,value,cls){const el=svg('text',{x,y,class:cls},parent);el.textContent=value;return el;}
+function inspect(i){selected=i;const n=scenes[sceneIndex].nodes[i];$('module-title').textContent=n.title;$('module-process').textContent=n.process;$('module-text').textContent=n.text;$('sources').replaceChildren();for(const key of n.sources){const a=document.createElement('a');a.className='source';a.textContent=SRC[key];a.href='../../'+SRC[key];a.target='_blank';a.rel='noopener';$('sources').appendChild(a);}}
+function pathFor(a,b){const [x,y]=POS[a],[u,v]=POS[b];if(y===v)return x<u?`M ${x+220} ${y+48} L ${u-6} ${v+48}`:`M ${x} ${y+48} L ${u+226} ${v+48}`;return `M ${x+110} ${y+96} L ${u+110} ${v-6}`;}
+function load(index){sceneIndex=index;position=0;lastStep=-1;selected=-1;const s=scenes[index];$('scene-title').textContent=s.title;$('scene-sub').textContent=s.sub;$('svg-title').textContent=s.title;$('seek').max=s.nodes.length-0.001;$('nodes').replaceChildren();$('edges').replaceChildren();
+for(let i=1;i<s.nodes.length;i++)svg('path',{id:'edge-'+i,d:pathFor(i-1,i),class:'edge','marker-end':'url(#arrow)'},$('edges'));
+s.nodes.forEach((n,i)=>{const [x,y]=POS[i];const g=svg('g',{class:'node',id:'node-'+i,tabindex:0,role:'button','aria-label':n.title+'，点击查看职责',transform:`translate(${x},${y})`},$('nodes'));svg('rect',{class:'card',width:220,height:96,rx:12},g);text(g,15,20,n.process.length>19?n.process.slice(0,19)+'…':n.process,'badge');text(g,15,48,n.title,'title');text(g,15,73,n.sub,'sub');text(g,197,20,String(i+1).padStart(2,'0'),'num');g.onclick=()=>inspect(i);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(i);}};});
+[...$('tabs').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));render();}
+function controls(){$('toggle').textContent=playing?'Ⅱ 暂停':'▶ 播放';$('toggle').setAttribute('aria-label',playing?'暂停动画':'播放动画');$('play-state').textContent=playing?'播放中':position>=scenes[sceneIndex].nodes.length-0.001?'已完成':'已暂停';}
+function render(){const s=scenes[sceneIndex],i=Math.min(s.nodes.length-1,Math.floor(position));if(i!==lastStep){for(let n=0;n<s.nodes.length;n++){$('node-'+n).setAttribute('class','node'+(n===i?' active':n<i?' done':''));if(n>0)$('edge-'+n).setAttribute('class','edge'+(n===i?' active':n<i?' done':''));}$('step-title').textContent=String(i+1).padStart(2,'0')+' / '+s.steps[i][0];$('step-text').textContent=s.steps[i][1];inspect(i);lastStep=i;}
+$('counter').textContent=String(i+1).padStart(2,'0')+' / '+String(s.nodes.length).padStart(2,'0');$('seek').value=position;
+const dot=$('particle');if(i>0){const p=$('edge-'+i),point=p.getPointAtLength(p.getTotalLength()*Math.min(1,(position-i)*1.6));dot.setAttribute('cx',point.x);dot.setAttribute('cy',point.y);dot.setAttribute('visibility','visible');}else dot.setAttribute('visibility','hidden');controls();}
+function tick(now){if(lastTime&&playing&&!document.hidden){position+=Math.min(now-lastTime,100)*speed/duration;const end=scenes[sceneIndex].nodes.length-0.001;if(position>=end){position=end;playing=false;}render();}lastTime=now;requestAnimationFrame(tick);}
+scenes.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s.tab;b.onclick=()=>load(i);$('tabs').appendChild(b);});
+$('toggle').onclick=()=>{if(!playing&&position>=scenes[sceneIndex].nodes.length-0.001){position=0;lastStep=-1;}playing=!playing;render();};
+$('restart').onclick=()=>{position=0;lastStep=-1;playing=true;render();};
+function step(delta){playing=false;position=Math.max(0,Math.min(scenes[sceneIndex].nodes.length-1,Math.floor(position)+delta));render();}
+$('next').onclick=()=>step(1);$('seek').oninput=e=>{playing=false;position=Number(e.target.value);render();};$('speed').onchange=e=>speed=Number(e.target.value);
+document.addEventListener('keydown',e=>{if(/INPUT|SELECT|BUTTON|A/.test(e.target.tagName)||e.target.closest('[role="button"]'))return;if(e.code==='Space'){e.preventDefault();$('toggle').click();}else if(e.key==='ArrowRight'){e.preventDefault();step(1);}else if(e.key==='ArrowLeft'){e.preventDefault();step(-1);}});
+document.addEventListener('visibilitychange',()=>{lastTime=0;});
+load(0);requestAnimationFrame(tick);
+</script>
+</body>
+</html>
