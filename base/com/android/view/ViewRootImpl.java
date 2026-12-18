@@ -16,7 +16,7 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
     void setWindowCallback(Window.Callback callback) { mWindowCallback = callback; }
     private final Choreographer mChoreographer;
     private XWindow mWindow;
-    private BufferedImage mFrameBuffer;
+    private Surface mSurface;
     private final FrameTimings mFrameTimings=(Boolean.getBoolean("framework.render.profile") || Boolean.getBoolean("framework.render.trace"))?new FrameTimings():null;
     private int mWidth, mHeight;
     private boolean mWindowSizeDirty = true;
@@ -48,6 +48,7 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
 //      1.创建窗口
         if (mWindow == null) {
             mWindow = new XWindow(mWidth, mHeight, mWindowAttributes.getTitle(), mWindowAttributes.desktop, mWindowAttributes.systemUi);
+            mSurface = new Surface(mWindow, mWidth, mHeight);
         }
         mWindow.setFullscreen(mWindowAttributes.fullscreen && !mWindowAttributes.desktop);
 //      2.将图像画到窗口上
@@ -58,6 +59,7 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
             @Override public void onEvent(int width, int height, boolean closed) {
                 if (closed) { WindowManagerGlobal.getInstance().removeView(mView); close(); return; }
                 mWidth = Math.max(1, width); mHeight = Math.max(1, height);
+                if (mSurface != null) mSurface.resize(mWidth, mHeight);
                 scheduleTraversals();
             }
             @Override public void onMinimizedChanged(boolean minimized) {
@@ -155,15 +157,13 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
         if (mWindowSizeDirty) resolveWindowSize();
         if (mWindow == null) {
             mWindow = new XWindow(mWidth, mHeight, mWindowAttributes.getTitle(), mWindowAttributes.desktop, mWindowAttributes.systemUi);
+            mSurface = new Surface(mWindow, mWidth, mHeight);
         }
-        if (mFrameBuffer == null || mFrameBuffer.getWidth() != mWidth
-                || mFrameBuffer.getHeight() != mHeight) {
-            mFrameBuffer = new BufferedImage(mWidth, mHeight, BufferedImage.TYPE_INT_RGB);
-        }
-        renderIntoImage(mView, mFrameBuffer);
+        BufferedImage frame = mSurface.lockCanvas(mWidth, mHeight);
+        renderIntoImage(mView, frame);
         long composed=mFrameTimings==null?0:System.nanoTime();
-        // nativePresent copies pixels synchronously; the image is reusable on return.
-        mWindow.present(mFrameBuffer);
+        // Surface owns the buffer and posts it to the X11 consumer.
+        mSurface.unlockCanvasAndPost(frame);
         if(mFrameTimings!=null)mFrameTimings.record(mChoreographer.getCurrentFrame(),requestNanos,begin,composed,System.nanoTime());
     }
     /** Also used by headless regression tests; no X11 or native library required. */
@@ -187,7 +187,7 @@ public class ViewRootImpl implements ViewParent, AutoCloseable {
         if (mClosed) return;
         mClosed = true;
         cancelTraversal();
-        mFrameBuffer = null;
+        if (mSurface != null) mSurface.close();
         Window.Callback callback = mWindowCallback;
         mWindowCallback = null;
         try {
