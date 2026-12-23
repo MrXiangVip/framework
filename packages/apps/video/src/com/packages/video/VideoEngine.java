@@ -8,6 +8,8 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.sound.sampled.*;
+import com.android.media.AudioManager;
+import com.android.media.AudioTrack;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.*;
 
@@ -174,7 +176,7 @@ public final class VideoEngine implements AutoCloseable {
         final StringBuilder errors = new StringBuilder();
         volatile boolean closed, paused;
         volatile Process video, audio;
-        volatile SourceDataLine line;
+        volatile AudioTrack line;
         volatile Thread worker;
         long origin, pausedAt, pausedNanos;
         Session(Media source, double seconds, boolean paused) { this.source = source; startPosition = seconds; this.paused = paused; size = outputSize(source, renderWidth, renderHeight); }
@@ -268,10 +270,9 @@ public final class VideoEngine implements AutoCloseable {
             }
         }
         void audioLoop() {
-            SourceDataLine output = null;
+            AudioTrack output = null;
             try {
-                AudioFormat format = new AudioFormat(48000, 16, 2, true, false);
-                output = (SourceDataLine) AudioSystem.getLine(new DataLine.Info(SourceDataLine.class, format)); output.open(format, 16384);
+                output = new AudioManager().createAudioTrack(48000, 2); output.play();
                 synchronized (clock) { if (!active()) { output.close(); return; } line = output; }
                 List<String> command = inputCommand(); command.addAll(Arrays.asList("-map", "0:a:0", "-vn", "-sn", "-dn", "-ac", "2", "-ar", "48000", "-f", "s16le", "pipe:1"));
                 Process child = spawn(command, true);
@@ -283,18 +284,15 @@ public final class VideoEngine implements AutoCloseable {
                         // Only this thread may touch the audio device. PulseAudio implementations
                         // can deadlock when close/stop races a write on another thread.
                         while (active() && paused) {
-                            output.stop();
                             synchronized (clock) { if (active() && paused) clock.wait(100); }
                         }
                         if (!active()) return;
-                        if (!output.isRunning()) output.start();
                         scalePcm(bytes, count, muted ? 0 : volume);
                         int offset = 0;
                         while (active() && offset < count) { int written = output.write(bytes, offset, count - offset); if (written == 0) Thread.sleep(5); offset += written; }
                         if (active()) audioStatus = "Audio / " + (muted ? "muted" : volume + "%");
                         count = readPcm(input, bytes);
                     }
-                    if (active()) output.drain();
                     if (active() && child.waitFor(1, TimeUnit.SECONDS) && child.exitValue() != 0) throw new IOException("Audio decoder failed");
                 }
             } catch (Exception e) { if (active()) audioStatus = "Audio unavailable (video continues): " + brief(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()); }

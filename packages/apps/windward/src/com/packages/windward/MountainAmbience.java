@@ -2,6 +2,8 @@ package com.packages.windward;
 
 import java.io.*;
 import javax.sound.sampled.*;
+import com.android.media.AudioManager;
+import com.android.media.AudioTrack;
 
 /** One audio owner, bounded PCM loops, and immutable listener snapshots from simulation. */
 final class MountainAmbience implements AutoCloseable {
@@ -84,25 +86,23 @@ final class MountainAmbience implements AutoCloseable {
     void start(){
         if(thread!=null||closed||Boolean.getBoolean("framework.windward.disableAudio"))return;
         thread=new Thread(()->{
-            SourceDataLine line=null;
+            AudioTrack line=null;
             try{
-                line=AudioSystem.getSourceDataLine(FORMAT);line.open(FORMAT,4096);line.start();
+                line=new AudioManager().createAudioTrack(RATE,1);line.play();
                 byte[] bytes=new byte[1024];double cursor=0;boolean wasActive=false;
                 while(!closed&&!Thread.currentThread().isInterrupted()){
                     Listener state=listener;boolean active=state!=null&&state.active;
-                    if(active!=wasActive){line.flush();wasActive=active;}
+                    if(active!=wasActive){wasActive=active;}
                     if(state!=null&&(!active||Math.abs(cursor-state.time)>.15))cursor=state.time;
                     for(int i=0;i<bytes.length;i+=2){short sample=mix(cursor,state);bytes[i]=(byte)sample;bytes[i+1]=(byte)(sample>>8);if(active)cursor+=1./RATE;}
                     int offset=0;
-                    while(offset<bytes.length&&!closed){int written=line.write(bytes,offset,bytes.length-offset);if(written<=0)break;offset+=written;}
+                    while(offset<bytes.length&&!closed){line.write(bytes,offset,bytes.length-offset);break;}
                 }
             }catch(Exception unavailable){if(!closed)System.err.println("Windward ambient audio unavailable: "+unavailable.getMessage());}
             finally{
                 // PulseAudio's close waits internally; never carry an interrupt into its cleanup.
                 Thread.interrupted();
-                if(line!=null){
-                    try{line.stop();}finally{try{line.flush();}finally{line.close();}}
-                }
+                if(line!=null) line.close();
             }
         },"windward-audio");thread.setDaemon(true);thread.start();
     }

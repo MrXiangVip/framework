@@ -4,6 +4,8 @@ import com.android.util.Log;
 import java.util.*;
 import java.util.concurrent.*;
 import javax.sound.sampled.*;
+import com.android.media.AudioManager;
+import com.android.media.AudioTrack;
 
 /** Bounded polyphonic effects. One daemon owns all audio-device operations. */
 public final class FightAudio implements AutoCloseable {
@@ -124,16 +126,12 @@ public final class FightAudio implements AutoCloseable {
     }
     private static Output openDevice() throws Exception {
         AudioFormat format = new AudioFormat(SoundBank.RATE, 16, 1, true, false);
-        SourceDataLine line = (SourceDataLine) AudioSystem.getLine(new DataLine.Info(SourceDataLine.class, format));
-        try { line.open(format, 2204); line.start(); }
-        catch (Exception e) { line.close(); throw e; }
+        AudioTrack track = new AudioManager().createAudioTrack((int) format.getSampleRate(), format.getChannels());
+        track.play();
         return new Output() {
-            @Override public int write(byte[] data, int offset, int count) {
-                int available = Math.min(count, line.available()) & ~1;
-                return available == 0 ? 0 : line.write(data, offset, available);
-            }
-            @Override public void flush() { line.flush(); }
-            @Override public void close() { line.stop(); line.close(); }
+            @Override public int write(byte[] data, int offset, int count) { track.write(data, offset, count); return count; }
+            @Override public void flush() { }
+            @Override public void close() { track.close(); }
         };
     }
 }

@@ -3,6 +3,8 @@ package com.packages.riftarena;
 import java.io.*;
 import java.util.*;
 import javax.sound.sampled.*;
+import com.android.media.AudioManager;
+import com.android.media.AudioTrack;
 
 /** Owns the audio device on one daemon. No device I/O on render or UI threads. */
 final class ArenaMusic implements AutoCloseable {
@@ -94,12 +96,13 @@ final class ArenaMusic implements AutoCloseable {
         finally{if(output!=null)try{output.flush();}finally{output.close();}}
     }
     private static Output openDevice(AudioFormat format)throws Exception{
-        SourceDataLine line=(SourceDataLine)AudioSystem.getLine(new DataLine.Info(SourceDataLine.class,format));
-        try{line.open(format,4096);line.start();}catch(Exception failure){line.close();throw failure;}
+        AudioManager manager=new AudioManager();
+        AudioTrack track=manager.createAudioTrack((int)format.getSampleRate(),format.getChannels());
+        track.play();
         return new Output(){
-            public int write(byte[] pcm,int offset,int count){int available=Math.min(count,line.available())&~3;return available==0?0:line.write(pcm,offset,available);}
-            public void flush(){line.flush();}
-            public void close(){line.stop();line.close();}
+            public int write(byte[] pcm,int offset,int count){track.write(pcm,offset,count);return count;}
+            public void flush(){}
+            public void close(){track.close();}
         };
     }
     @Override public void close(){synchronized(control){closed=true;soundQueue.clear();control.notifyAll();}}
