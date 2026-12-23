@@ -18,18 +18,34 @@ final class BufferQueue {
             buffers = new BufferedImage[] {newImage(w, h), newImage(w, h)};
             drawing = new boolean[2];
         }
-        for (int i = 0; i < buffers.length; i++) {
-            if (!drawing[i]) { drawing[i] = true; return buffers[i]; }
+        for (;;) {
+            for (int i = 0; i < buffers.length; i++) {
+                if (!drawing[i]) {
+                    drawing[i] = true;
+                    return buffers[i];
+                }
+            }
+
+            // Both buffers are owned by producers/consumers.  Never return an
+            // in-use buffer: doing so would let a new render overwrite pixels
+            // that an asynchronous consumer is still presenting.
+            try {
+                wait();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while waiting for a free buffer", e);
+            }
         }
-        // The X11 backend presents synchronously, so this is only a defensive
-        // fallback if a future asynchronous consumer holds both buffers.
-        drawing[0] = true;
-        return buffers[0];
     }
 
     synchronized void release(BufferedImage buffer) {
         for (int i = 0; i < buffers.length; i++) {
-            if (buffers[i] == buffer) { drawing[i] = false; return; }
+            if (buffers[i] == buffer) {
+                if (!drawing[i]) throw new IllegalStateException("Buffer is not acquired");
+                drawing[i] = false;
+                notifyAll();
+                return;
+            }
         }
         throw new IllegalArgumentException("Buffer does not belong to this queue");
     }
